@@ -103,6 +103,23 @@ class SpawnTest(helpers.TempDirCase):
         self.assertEqual({"id", "skill", "args", "pid", "root", "parent_run", "started", "status"} - set(data), set())
         self.assertTrue((self.work / ".harness" / "runs" / ("chain-%s.out.json" % card["id"])).is_file())
 
+    def test_ch01_a_relative_root_still_works_when_the_child_runs_elsewhere(self):
+        """CH-01, issue #13: `--root .` (the default) and `--cwd` elsewhere: the wrapper finds its card and outputs."""
+        phase4.scenario(self.tmp, {"SPEC-a.md": {"action": "open"}})
+        elsewhere = self.tmp / "worktree"
+        elsewhere.mkdir()
+        src = helpers.write_output(self.work, "chain-args.txt", "specs/SPEC-a.md")
+        card = out(self, helpers.harness(["chain", "spawn", "--root", ".", "--skill", "factory-run", "--args-file", src,
+                                          "--autonomy", "auto", "--cwd", str(elsewhere)], self.work, env=self.env))
+        data = json.loads((self.work / ".harness" / "runs" / ("chain-%s.json" % card["id"])).read_text(encoding="utf-8"))
+        for key in ("root", "out", "err", "wrapper_err"):
+            self.assertTrue(os.path.isabs(data[key]), key)
+        done = json.loads(self.wait(card["id"]).stdout)      # the fake child fails outside a project: that is fine
+        self.assertTrue(done["done"])
+        self.assertIsNotNone(done["exit_code"], done)        # recorded by the wrapper, not "wrapper died"
+        self.assertIsNone(done["error"], done)
+        self.assertTrue((self.work / ".harness" / "runs" / ("chain-%s.out.json" % card["id"])).is_file())
+
     def test_ch01_max_turns_is_100_for_factory_run_alone(self):
         """CH-01, CA-16: --max-turns 100 when ship-pr is not chained."""
         card = out(self, self.spawn(args="specs/SPEC-a.md"))
@@ -124,7 +141,9 @@ class SpawnTest(helpers.TempDirCase):
 
     def test_ch01_claude_absent_is_a_child_stop(self):
         """CH-01: no claude on the PATH -> stop of kind child, nothing launched."""
-        env = dict(self.env, HCORE_CLAUDE="", PATH=os.path.dirname(os.sys.executable))
+        empty = self.tmp / "empty-path"                  # not Python's folder: claude may live there (/usr/bin)
+        empty.mkdir()
+        env = dict(self.env, HCORE_CLAUDE="", PATH=str(empty))
         res = helpers.harness(["chain", "spawn", "--root", str(self.work), "--skill", "factory-run", "--args-file",
                                helpers.write_output(self.work, "chain-args.txt", "x")], self.work, env=env)
         self.assertEqual(res.returncode, 1)
@@ -171,11 +190,14 @@ class SpawnTest(helpers.TempDirCase):
         card = {"id": "dead", "skill": "factory-run", "args": "x", "pid": dead.pid, "root": str(self.work),
                 "cwd": str(self.work), "parent_run": None, "started": time.time(), "status": "running",
                 "argv": [], "timeout_s": 60, "exit_code": None, "stops_before": [],
-                "out": str(folder / "chain-dead.out.json"), "err": str(folder / "chain-dead.err.txt")}
+                "out": str(folder / "chain-dead.out.json"), "err": str(folder / "chain-dead.err.txt"),
+                "wrapper_err": str(folder / "chain-dead.wrapper.txt")}
+        (folder / "chain-dead.wrapper.txt").write_text("Traceback\nERROR: no such file: chain-dead.out.json\n", encoding="utf-8")
         chain.write_card(self.work, card)
         result = chain.wait(self.work, "dead", 10)
         self.assertTrue(result["done"])
         self.assertIn("wrapper died", chain.failure(result))
+        self.assertIn("ERROR: no such file", chain.failure(result))
 
     def test_ch06_the_chain_event_is_journaled(self):
         """CH-06: a `chain` event with id, skill, args, parent_run and result in the parent journal."""

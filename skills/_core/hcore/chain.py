@@ -185,7 +185,7 @@ def spawn(root: Path, skill: str, arguments: str, parent_run: Optional[str], aut
           timeout_s: Optional[float] = None) -> Dict[str, Any]:
     """CH-01: starts the supervised child and returns its card. Raises ChainStop
     (kinds `cost` and `child`) when nothing was launched."""
-    root = Path(root)
+    root = Path(root).resolve()                     # the wrapper runs in `cwd` (a worktree): every path it reads is absolute
     base = dict(os.environ if env is None else env)
     chain = stamp_chain(root)
     billing = cost_guard(base, chain)
@@ -209,18 +209,20 @@ def spawn(root: Path, skill: str, arguments: str, parent_run: Optional[str], aut
             "argv": argv, "timeout_s": timeout_s, "exit_code": None,
             "stops_before": sorted(p.name for p in (work / runs.RUNS_DIR).glob("STOP-*.md")),
             "out": str(card_path(root, chain_id).with_name("%s%s.out.json" % (CARD_PREFIX, chain_id))),
-            "err": str(card_path(root, chain_id).with_name("%s%s.err.txt" % (CARD_PREFIX, chain_id)))}
+            "err": str(card_path(root, chain_id).with_name("%s%s.err.txt" % (CARD_PREFIX, chain_id))),
+            "wrapper_err": str(card_path(root, chain_id).with_name("%s%s.wrapper.txt" % (CARD_PREFIX, chain_id)))}
     write_card(root, card)
     wrapper = [sys.executable, "-B", str(Path(__file__).resolve().parent.parent / "harness.py"), "chain", "exec",
                "--root", str(root), "--id", chain_id]
-    kwargs: Dict[str, Any] = {"cwd": str(work), "env": child_env(base, chain_id, parent_run),
-                              "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
-                              "stderr": subprocess.DEVNULL}
-    if os.name == "nt":
-        kwargs["creationflags"] = 0x00000200 | 0x00000008   # CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS
-    else:
-        kwargs["start_new_session"] = True
-    wrap = subprocess.Popen(wrapper, **kwargs)
+    with open(card["wrapper_err"], "wb") as wrapper_err:   # a wrapper that dies says why (`status` quotes it)
+        kwargs: Dict[str, Any] = {"cwd": str(work), "env": child_env(base, chain_id, parent_run),
+                                  "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
+                                  "stderr": wrapper_err}
+        if os.name == "nt":
+            kwargs["creationflags"] = 0x00000200 | 0x00000008   # CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS
+        else:
+            kwargs["start_new_session"] = True
+        wrap = subprocess.Popen(wrapper, **kwargs)
     card["pid"] = wrap.pid
     write_card(root, card)
     return card
@@ -325,14 +327,25 @@ def output_error(card: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def wrapper_said(card: Dict[str, Any]) -> Optional[str]:
+    """The last line the wrapper wrote on its stderr, or None (older cards have no such file)."""
+    try:
+        lines = Path(card["wrapper_err"]).read_text(encoding="utf-8", errors="replace").strip().splitlines()
+    except (KeyError, OSError):
+        return None
+    return lines[-1].strip()[:300] if lines else None
+
+
 def status(root: Path, chain_id: str) -> Dict[str, Any]:
     """CH-01: card, result read from the run of the child, its STOP files and its exit code."""
     card = read_card(root, chain_id)
     if card["status"] == "running" and not pid_alive(card.get("pid")):
         card = read_card(root, chain_id)            # the wrapper may have written its record just before exiting
         if card["status"] == "running":
+            said = wrapper_said(card)
             card.update(status="failed", exit_code=None, finished=time.time(),
-                        error="the supervising wrapper died before recording the outcome")
+                        error="the supervising wrapper died before recording the outcome"
+                              + (": %s" % said if said else ""))
             write_card(root, card)
     result = {k: card.get(k) for k in ("id", "skill", "args", "pid", "parent_run", "status", "exit_code")}
     result["done"] = card["status"] != "running"
