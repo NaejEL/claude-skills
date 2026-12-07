@@ -120,6 +120,51 @@ class SpawnTest(helpers.TempDirCase):
         self.assertIsNone(done["error"], done)
         self.assertTrue((self.work / ".harness" / "runs" / ("chain-%s.out.json" % card["id"])).is_file())
 
+    def test_ch01_an_exit_0_before_the_end_of_the_cycle_is_abandoned(self):
+        """CH-01, issue #14: exit 0, the run of the child still running -> abandoned, a failure that names its markers."""
+        phase4.scenario(self.tmp, {"SPEC-a.md": {"action": "abandon"}})
+        card = out(self, self.spawn())
+        res = self.wait(card["id"])
+        self.assertEqual(res.returncode, 1, res.stdout)
+        done = json.loads(res.stdout)
+        self.assertEqual((done["status"], done["exit_code"]), ("abandoned", 0))
+        self.assertIn("exited before its cycle finished", res.stderr)
+        self.assertIn("session.json", res.stderr)
+
+    def test_ch01_an_exit_0_without_any_cycle_is_abandoned(self):
+        """CH-01, issue #14: exit 0 and no run carrying the chain id -> abandoned too."""
+        phase4.scenario(self.tmp, {"SPEC-a.md": {"action": "fail"}})
+        card = out(self, self.spawn())
+        out(self, self.wait(card["id"]), 1)
+        folder = self.work / ".harness" / "runs"
+        data = json.loads((folder / ("chain-%s.json" % card["id"])).read_text(encoding="utf-8"))
+        for stop in folder.glob("STOP-*.md"):                  # written by the failed wait above
+            stop.unlink()
+        data.update(status="done", exit_code=0)                 # as if it had exited 0, without error
+        chain.write_card(self.work, data)
+        (folder / ("chain-%s.out.json" % card["id"])).write_text(
+            json.dumps({"subtype": "success", "is_error": False, "result": "the builder is working on it"}),
+            encoding="utf-8")
+        result = chain.status(self.work, card["id"])
+        self.assertEqual(result["status"], "abandoned", result)
+        self.assertIn("no cycle was journaled", chain.failure(result))
+
+    def test_ch01_the_run_of_a_child_in_a_worktree_is_found_there(self):
+        """CH-01, issue #14: the child journals in its own folder; `child_run` is read there, not only in the root."""
+        phase4.scenario(self.tmp, {"SPEC-a.md": {"action": "open"}})
+        card = out(self, self.spawn())
+        done = out(self, self.wait(card["id"]))
+        self.assertEqual(done["child_run"]["status"], "success")
+        elsewhere = self.tmp / "worktree" / ".harness" / "runs"
+        elsewhere.mkdir(parents=True)
+        for path in (self.work / ".harness" / "runs").glob("factory-run-simulated-*.state.json"):
+            path.rename(elsewhere / path.name)
+        folder = self.work / ".harness" / "runs"
+        data = json.loads((folder / ("chain-%s.json" % card["id"])).read_text(encoding="utf-8"))
+        data["cwd"] = str(self.tmp / "worktree")
+        chain.write_card(self.work, data)
+        self.assertEqual(chain.status(self.work, card["id"])["child_run"]["status"], "success")
+
     def test_ch01_max_turns_is_100_for_factory_run_alone(self):
         """CH-01, CA-16: --max-turns 100 when ship-pr is not chained."""
         card = out(self, self.spawn(args="specs/SPEC-a.md"))
