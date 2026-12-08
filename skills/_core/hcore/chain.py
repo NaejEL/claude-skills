@@ -34,6 +34,7 @@ BILLING_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BE
 DEFAULT_TOOLS = ("Read", "Edit", "Write", "Glob", "Grep", "Bash", "Agent")
 SHIP_TOOLS = ("Bash(gh *)", "Skill")
 SKILLS = ("factory-run", "ship-pr")
+CYCLE_SKILLS = ("factory-run",)                 # children that journal a cycle carrying their chain id
 MAX_TURNS = {"factory-run": 100, "ship-pr": 200}
 DEFAULT_TIMEOUT_MIN = 120
 CARD_PREFIX = "chain-"
@@ -269,17 +270,51 @@ def kill_tree(child: "subprocess.Popen[bytes]") -> None:
         pass
 
 
-def find_child_run(root: Path, chain_id: str) -> Optional[Dict[str, Any]]:
-    """The run of the child (state key `chain_id`), with its STOP if any."""
-    folder = Path(root) / runs.RUNS_DIR
-    for path in sorted(folder.glob("*.state.json")) if folder.is_dir() else []:
+def find_child_run(root: Path, chain_id: str, cwd: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """The run of the child (state key `chain_id`), with its STOP if any. A child in a worktree
+    journals there: its working directory is searched first, then the root."""
+    places = [Path(cwd)] if cwd else []
+    places += [Path(root)] if not places or Path(root).resolve() != places[0].resolve() else []
+    for place in places:
+        folder = place / runs.RUNS_DIR
+        for path in sorted(folder.glob("*.state.json")) if folder.is_dir() else []:
+            try:
+                state = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if state.get("chain_id") == chain_id:
+                return {"run": path.name[: -len(".state.json")] + ".jsonl", "status": state.get("status"),
+                        "stopped": state.get("stopped"), "spec": state.get("spec"), "folder": str(folder)}
+    return None
+
+
+def leftover_markers(run: Dict[str, Any]) -> List[str]:
+    """The activation markers (`.harness/runs/active/*.json`) that still name an unfinished run."""
+    folder = Path(run["folder"]) / "active"
+    stem = run["run"][: -len(".jsonl")]
+    found = []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         try:
-            state = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            if stem in path.read_text(encoding="utf-8"):
+                found.append(str(path))
+        except OSError:
             continue
-        if state.get("chain_id") == chain_id:
-            return {"run": path.name[: -len(".state.json")] + ".jsonl", "status": state.get("status"),
-                    "stopped": state.get("stopped"), "spec": state.get("spec")}
+    return found
+
+
+def abandoned(card: Dict[str, Any], result: Dict[str, Any]) -> Optional[str]:
+    """Issue #14: a cycle child that exits 0 before its cycle reaches an end (success, failure, STOP),
+    for instance because `claude -p` ended its turn with a background agent still working."""
+    if card.get("skill") not in CYCLE_SKILLS or card["status"] != "done" or card.get("exit_code") != 0:
+        return None
+    if result["output_error"] or result["stops"]:
+        return None                                  # already a failure, with a better reason
+    run = result["child_run"]
+    if run is None:
+        return "the child exited 0 but no run carries its chain id %s: no cycle was journaled" % card["id"]
+    if run.get("status") == "running" and not run.get("stopped"):
+        return ("the child exited before its cycle finished (run %s is still running: an agent left in the "
+                "background dies with `claude -p`)" % run["run"])
     return None
 
 
@@ -351,8 +386,13 @@ def status(root: Path, chain_id: str) -> Dict[str, Any]:
     result["done"] = card["status"] != "running"
     result["error"] = card.get("error")
     result["output_error"] = output_error(card) if result["done"] else None
-    result["child_run"] = find_child_run(root, chain_id)
+    result["child_run"] = find_child_run(root, chain_id, card.get("cwd"))
     result["stops"] = stops_since(card["cwd"], card.get("stops_before", [])) if result["done"] else []
+    reason = abandoned(card, result) if result["done"] else None
+    if reason:
+        result.update(status="abandoned", error=reason)
+        if result["child_run"]:
+            result["leftovers"] = leftover_markers(result["child_run"])
     return result
 
 
@@ -371,6 +411,9 @@ def failure(result: Dict[str, Any]) -> Optional[str]:
         return None
     if result["status"] == "timeout":
         return "the child exceeded chain.timeout_min and was killed"
+    if result["status"] == "abandoned":
+        left = result.get("leftovers") or []
+        return result["error"] + ("; markers left: %s" % ", ".join(left) if left else "")
     if result["status"] == "failed" or result.get("exit_code") not in (0, None):
         return "the child exited with code %s%s" % (result.get("exit_code"),
                                                     " (%s)" % result["error"] if result.get("error") else "")
