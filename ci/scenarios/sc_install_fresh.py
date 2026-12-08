@@ -1,7 +1,6 @@
 # install-fresh: installation of /software-factory on toy-py, replayed (9 assertions).
 
 import json
-import re
 from collections import OrderedDict
 from pathlib import Path
 
@@ -99,20 +98,6 @@ def run(ctx):
     lines = ctx.journal(journal)
     ctx.check(9, valid.returncode == 0 and any(l.get("agent") == "harness-scout" for l in lines),
               "validate=%d agents=%s" % (valid.returncode, [l.get("agent") for l in lines if "agent" in l]))
-
-
-def _generic_hooks(text):
-    """settings.json with each hook command's interpreter chain (detected interpreter, then the run-time
-    fallbacks python3, python, py -3: it depends on the machine) replaced by `{RUN <hook>}`."""
-    data = json.loads(text)
-    for entry in data.get("hooks", {}).get("PreToolUse", []):
-        for hook in entry.get("hooks", []):
-            command = hook.get("command", "")
-            chain = re.search(r"(?:if|elif) command -v .*?; else .*?exit 0; fi", command)
-            name = re.search(r'"\$f" ([a-z-]+);', command)
-            if chain and name:
-                hook["command"] = command.replace(chain.group(0), "{RUN %s}" % name.group(1))
-    return json.dumps(data)
 
 
 def _same_tree(a, b):

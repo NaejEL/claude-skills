@@ -281,7 +281,7 @@ Two levels of tests:
 | `hook-diff` | `ship-pr`'s PreToolUse hook blocks outside the diff, executed through the `settings.json` line |
 | `models-absent`, `models-legacy` | missing `models.json`, migration of `lab-models.json` |
 
-Options: `--list [--verbose]`, `--scenario <id>` (repeatable), `--live`, `--keep`, `--fixtures <folder>`, `--report <file>` (PowerShell: `-List`, `-Details`, `-Scenario`, `-Live`, `-Keep`, `-Fixtures`, `-Report`). One `PASS|FAIL|SKIP <id> <duration>` line per scenario; exit code 0 (all `PASS` or justified `SKIP`), 1 (a `FAIL`, or `--live` without `claude`), 2 (unknown option or scenario). Under Git Bash without native symbolic links, `install-skills` is `SKIP` (Windows coverage goes through the PowerShell launcher).
+Options: `--list [--verbose]`, `--scenario <id>` (repeatable), `--live`, `--keep`, `--fixtures <folder>`, `--report <file>` (PowerShell: `-List`, `-Details`, `-Scenario`, `-Live`, `-Keep`, `-Fixtures`, `-Report`). One `PASS|FAIL|SKIP <id> <duration>` line per scenario; exit code 0 (all `PASS` or justified `SKIP`), 1 (a `FAIL`, or `--live` without `claude`), 2 (unknown option or scenario).
 
 `--live` adds `live-install`, `live-factory` and `live-hook`: the real `claude -p` (`--max-turns`, tool allowlist, never the permission bypass), with structural assertions only. It consumes the subscription and is never run by default. The real `ship-pr` remains a manual recipe on a disposable GitHub repository.
 

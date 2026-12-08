@@ -115,7 +115,7 @@ def _baseline(root: Path, run: Optional[Callable[..., Any]]) -> Tuple[Optional[s
 
 
 def version_guard(root: Path, run: Optional[Callable[..., Any]] = None) -> Dict[str, Any]:
-    """PL-03: {ok, status, version, base, files}. status: no_plugin | no_git | no_baseline | bumped | clean | stale."""
+    """PL-03: {ok, status, version, base, files}. status: no_plugin | no_git | no_baseline | bumped | decreased | clean | stale."""
     root = Path(root)
     current = plugin_version(root)
     if current is None:

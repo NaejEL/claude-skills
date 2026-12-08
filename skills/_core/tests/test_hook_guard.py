@@ -84,6 +84,10 @@ class TableTest(helpers.TempDirCase):
         self.assertIsNotNone(guard.analyze("cat <<'EOF' > x; git push -f\nhello\nEOF\n", deletable=check))
         self.assertIsNotNone(guard.analyze("cat <<'EOF'\nhello\nEOF\ngit push -f\n", deletable=check))
         self.assertIsNotNone(guard.analyze("cat <<EOF; rm -rf src\nhello\nEOF\n", deletable=check))
+        # a backslash-newline joins the owner to the previous line: the logical line decides
+        self.assertIsNotNone(guard.analyze("sh -s \\\ncat <<'EOF'\n%sEOF\n" % body, deletable=check))
+        self.assertIsNotNone(guard.analyze("bash \\\n  <<'EOF'\n%sEOF\n" % body, deletable=check))
+        self.assertIsNone(guard.analyze("echo hi \\\n  there\ncat <<'EOF'\n%sEOF\n" % body, deletable=check))
         self.assertIsNone(guard.analyze("echo $((1<<2))\ngit status\n", deletable=check))
         self.assertIsNotNone(guard.analyze("echo $((1<<2))\ngit push -f\n", deletable=check))
 

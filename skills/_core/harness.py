@@ -447,6 +447,9 @@ def cmd_plugin_version_guard(args: argparse.Namespace) -> int:
     """PL-03: exit 1 when skills/ changed since the last version bump and version was not raised."""
     result = plugin.version_guard(Path(args.root))
     emit(result)
+    if result["status"] == "decreased":
+        raise ghflow.Stop("version decreased from %s to %s in .claude-plugin/plugin.json: a version never "
+                          "goes down" % (result["was"], result["version"]))
     if not result["ok"]:
         raise ghflow.Stop("skills/ changed since version %s was set in .claude-plugin/plugin.json: raise "
                           "`version` (the plugin cache serves a stale content otherwise): %s"

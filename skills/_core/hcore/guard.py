@@ -211,7 +211,8 @@ def strip_heredocs(text: str):
                 continue
             out.append(ch)
         elif ch == "\n" and pending:
-            line = "".join(out).rsplit("\n", 1)[-1]
+            # The logical line: a backslash-newline joins physical lines into one command.
+            line = re.split(r"(?<!\\)\n", "".join(out))[-1].replace("\\\n", "")
             data = len(pending) == 1 and pending[0][2] and _owns_data(line, pending[0][3])
             out.append("\n")
             hashed = False
