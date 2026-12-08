@@ -7,7 +7,8 @@ import time
 import unittest
 
 import helpers
-from hcore import factory, runs, stuck
+import phase4
+from hcore import factory, journal, runs, stuck
 from hcore.proc import Runner
 
 
@@ -106,6 +107,25 @@ class OverlapTest(helpers.TempDirCase):
         self.assertEqual([f["spec"] for f in found], ["specs/SPEC-a.md"])
         self.assertEqual(os.path.realpath(found[0]["run"]), os.path.realpath(str(a)))
         self.assertEqual(found[0]["globs"], [["src/core/x.py", "src/core/**"]])
+
+
+class StartOverlapTest(helpers.TempDirCase):
+    def test_factory_run_start_reports_and_journals_an_overlap(self):
+        """Issue #10, through the CLI: a second cycle on the same files gets `scope_overlaps`, journaled."""
+        helpers.init_repo(self.tmp)
+        for name in ("SPEC-a.md", "SPEC-b.md"):
+            phase4.write_spec(self.tmp, name, phase4.spec_text("APPROUVEE", header=["Périmètre fichiers : src/**"]))
+        starts = []
+        for name in ("SPEC-a.md", "SPEC-b.md"):
+            src = helpers.write_output(self.tmp, "factory-run-arguments.txt", "specs/" + name)
+            res = helpers.harness(["factory-run", "start", "--arguments-file", src], self.tmp)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            starts.append(json.loads(res.stdout))
+        self.assertNotIn("scope_overlaps", starts[0])
+        self.assertEqual([o["spec"] for o in starts[1]["scope_overlaps"]], ["specs/SPEC-a.md"])
+        events = [r.get("event") for r in journal.read(self.tmp / starts[1]["run"])]
+        self.assertIn("scope_overlap", events)
+        self.assertEqual(journal.validate_file(self.tmp / starts[1]["run"]), [])
 
 
 class RunIdTest(helpers.TempDirCase):
