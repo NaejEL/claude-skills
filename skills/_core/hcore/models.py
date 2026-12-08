@@ -62,9 +62,11 @@ PRESETS: Dict[str, Optional[Dict[str, str]]] = {
     "lab-custom": None,
     # X10: generic presets for the factory and the audits.
     "economy": {"factory.planner": "sonnet", "factory.builder": "sonnet", "factory.verifier": "sonnet",
-                "audit.auditor": "sonnet", "audit.validator": "haiku"},
+                "audit.auditor": "sonnet", "audit.validator": "haiku",
+                "shippr.reviewer": "sonnet", "shippr.validator": "haiku"},
     "quality": {"factory.planner": "opus", "factory.builder": "opus", "factory.verifier": "opus",
-                "audit.auditor": "opus", "audit.validator": "sonnet"},
+                "audit.auditor": "opus", "audit.validator": "sonnet",
+                "shippr.reviewer": "opus", "shippr.validator": "sonnet"},
 }
 
 MODEL_BLOCK = "harness.model"
@@ -244,8 +246,13 @@ def resolve_root(root: Path, roles: Iterable[str], override: Optional[str] = Non
     assignment = load(Path(root) / MODELS_FILE, roles)
     if override:
         assignment.update(parse_override(override, roles, aliases))
+    warnings = list(migration["warnings"])
+    if assignment and all(m == "inherit" for m in assignment.values()):
+        # Issue #11: every agent then runs on the session's model (often the most expensive one).
+        warnings.append("every role inherits the session model: `models write --preset economy` "
+                        "(or `--set role=model`) routes mechanical roles to lighter models")
     return {"roles": {r: entry(m) for r, m in assignment.items()},
-            "migrated": migration["migrated"], "warnings": migration["warnings"]}
+            "migrated": migration["migrated"], "warnings": warnings}
 
 
 def resolve_readonly(root: Path, roles: Iterable[str], override: Optional[str] = None,

@@ -1,6 +1,6 @@
 ## Repository knowledge base (rgkb)
 
-You have the `mcp__rgkb__*` tools (equivalent CLI: `{{interpreter}} .claude/rgkb/rgkb.py`). For `{{agent}}`:
+You have the `mcp__rgkb__*` tools (equivalent CLI: `{{interpreter}} .claude/rgkb/rgkb.py`). In a worktree (your working directory is not the session's), the MCP tools read the main tree: use the CLI from your working directory instead. For `{{agent}}`:
 
 - Start with `mcp__rgkb__status`: if the index is stale, take it into account and say so, without reindexing.
 - Ask for a file's card (`mcp__rgkb__file_card`) before reading it in full.

@@ -281,6 +281,29 @@ class DeliverTest(helpers.TempDirCase):
         self.assertEqual(helpers.git(self.work, "ls-remote", "--heads", "origin").count("factory/"), 0)
         self.assertEqual(helpers.git(self.work, "status", "--porcelain").strip(), "")
 
+    def test_ch02_the_roadmap_entry_of_the_delivered_spec_is_ticked_in_the_commit(self):
+        """CH-02, issue #10: `- [ ] ... SPEC-feature-x` becomes `- [x]`, other entries untouched, all committed."""
+        roadmap = "# Roadmap\n- [ ] SPEC-feature-x — Feature X\n- [ ] SPEC-feature-xy — other\n- [x] SPEC-old\n"
+        (self.work / "ROADMAP.md").write_text(roadmap, encoding="utf-8")
+        helpers.git(self.work, "add", "ROADMAP.md")
+        helpers.git(self.work, "commit", "-q", "-m", "roadmap")
+        result = chain.deliver(self.run, self.work, self.state(), "main")
+        self.assertEqual(result["roadmap"]["ticked"], ["ROADMAP.md:2"])
+        text = (self.work / "ROADMAP.md").read_text(encoding="utf-8")
+        self.assertIn("- [x] SPEC-feature-x — Feature X", text)
+        self.assertIn("- [ ] SPEC-feature-xy — other", text)
+        self.assertIn("ROADMAP.md", helpers.git(self.work, "show", "--stat", "HEAD"))
+        self.assertEqual(helpers.git(self.work, "status", "--porcelain").strip(), "")
+
+    def test_ch02_a_spec_not_delivered_ticks_nothing(self):
+        """Issue #10: a `Delivered when:` spec still APPROVED leaves the roadmap alone."""
+        (self.work / "ROADMAP.md").write_text("- [ ] SPEC-feature-x\n", encoding="utf-8")
+        (self.work / "specs" / "SPEC-feature-x.md").write_text(
+            phase4.spec_text("APPROUVEE", "Feature X", header=["Delivered when: on device"]), encoding="utf-8")
+        result = chain.tick_roadmap(self.work, "specs/SPEC-feature-x.md")
+        self.assertEqual(result["ticked"], [])
+        self.assertEqual((self.work / "ROADMAP.md").read_text(encoding="utf-8"), "- [ ] SPEC-feature-x\n")
+
     def test_ch02_an_existing_branch_gets_a_timestamp_suffix(self):
         """CH-02 (Q8): the branch name is never reused."""
         helpers.git(self.work, "branch", "factory/feature-x")
