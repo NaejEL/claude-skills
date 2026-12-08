@@ -20,7 +20,7 @@ Write `$ARGUMENTS` as is with the Write tool to `.harness/runs/factory-run-argum
 - `approve` (spec `PROPOSED`, or `BLOCKED` fully answered: integrate the answers) → approval gate of step 2, then step 3;
 - `plan` → treat `need` as the need → step 2.
 
-Exit 1: spec `BLOCKED` with unanswered questions, or spec `DELIVERED`; display the stderr message (it cites the `STOP-*.md` file) and stop.
+Exit 1: spec `BLOCKED` with unanswered questions, or spec `DELIVERED`; display the stderr message (it cites the `STOP-*.md` file) and stop. When the result carries `model_warnings`, show them once (every role inheriting the session model is the costly default).
 
 The command removes from `$ARGUMENTS` `--models "role=modele;…"` (roles `factory.planner`, `factory.builder`, `factory.verifier`, this cycle only; unknown role or value → exit 2) and returns `models`: pass each subagent the role's `model` parameter when `pass_param` is true, never for `inherit`. It also removes `--autonomy gate|auto` (this run only), `--ship <cible>`, `--no-ship`, `--deliver-only`, `--worktree` and the internal options `--chained-from`, `--chain-id`; the effective policy is returned (`autonomy`) and passed to any chained skill. With `--worktree`, a need first goes through the Plan phase in this session, then `H worktree create` and `H worktree transfer`, the child `factory-run <spec> --ship <cible>` runs in the worktree, waiting is done with `H chain wait`, and `H worktree remove --merged` cleans up if the PR is merged.
 
@@ -40,7 +40,7 @@ Defaults under the `auto` policy: `factory-run.profile` → `first profile of th
 
 ## 4. Verify phase — fix loop, 3 iterations maximum
 
-Record the Builder with its report (`--output`): when the result carries `missing_tests` (test names the Builder announced and that are found nowhere), give that list to the Verifier. Launch a `factory-verifier` subagent (blank context, independent of the Builder) with the spec path, record its JSON block, then according to `action`:
+Record the Builder with its report (`--output`): when the result carries `missing_tests` (test names the Builder announced and that are found nowhere), give that list to the Verifier. Launch a `factory-verifier` subagent (blank context, independent of the Builder) with the spec path — from the second iteration on, also the previous round's `issues` and the diff since that round, so it re-checks those points first and does not redo from scratch what passed (it still runs the full test command) — record its JSON block, then according to `action`:
 
 - `success` (`APPROVED` **and** `tests_passed` true): exit the loop;
 - `fix`: launch a **new** `factory-builder` (never resume the previous one with SendMessage: its history would be re-read at every turn) with the spec, **the complete list of returned `issues`** (file, severity, description), the `git diff` of the previous round and the instruction to fix without regressing; then a new Verifier;
