@@ -166,6 +166,61 @@ def collect_diff(run: Run, state: Dict[str, Any]) -> str:
     return out
 
 
+SPLIT_THRESHOLD = 60000          # bytes: beyond, reviewers get one diff file per changed file (issue #10)
+_FILE_HEADER = re.compile(r"^diff --git (?P<rest>.+)$", re.M)
+_QUOTED = r'"(?:[^"\\]|\\.)*"'
+_C_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13}
+
+
+def _unquote(path: str) -> str:
+    """A path git wrote C-quoted (non-ASCII bytes as octal, core.quotePath), back to text."""
+    if not (len(path) >= 2 and path[0] == path[-1] == '"'):
+        return path
+    body, out, i = path[1:-1], bytearray(), 0
+    while i < len(body):
+        if body[i] == "\\" and i + 1 < len(body):
+            octal = re.match(r"[0-7]{3}", body[i + 1:i + 4])
+            if octal:
+                out.append(int(octal.group(0), 8))
+                i += 4
+                continue
+            out.append(_C_ESCAPES.get(body[i + 1], ord(body[i + 1])))
+            i += 2
+            continue
+        out += body[i].encode("utf-8")
+        i += 1
+    return out.decode("utf-8", "replace")
+
+
+def _diff_name(rest: str) -> str:
+    """The new-side path of a `diff --git <a> <b>` header, either side quoted or not."""
+    m = re.match(r'(?:%s|a/.+?) ("b/(?:[^"\\]|\\.)*"|b/.+)$' % _QUOTED, rest)
+    side = _unquote(m.group(1)) if m else rest
+    return side[2:] if side.startswith("b/") else side
+
+
+def split_diff(text: str, folder: Path) -> Dict[str, Any]:
+    """Issue #10: a diff too big for one reviewer prompt, cut into one file per changed file under `folder`
+    (rewritten each time); the index lists them with their size."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.diff"):
+        old.unlink()
+    starts = [m.start() for m in _FILE_HEADER.finditer(text)]
+    if not starts or text[:starts[0]].strip():
+        starts.insert(0, 0)             # text before the first header is kept, never dropped
+    starts.append(len(text))
+    files = []
+    for n, (begin, end) in enumerate(zip(starts, starts[1:]), 1):
+        chunk = text[begin:end]
+        header = _FILE_HEADER.match(chunk)
+        name = _diff_name(header.group("rest")) if header else "(no file header)"
+        dest = folder / ("%03d-%s.diff" % (n, re.sub(r"[^A-Za-z0-9._-]+", "_", name)[-80:]))
+        dest.write_text(chunk, encoding="utf-8")
+        files.append({"file": name, "diff": str(dest), "bytes": len(chunk.encode("utf-8"))})
+    return {"split": True, "total_bytes": len(text.encode("utf-8")), "threshold": SPLIT_THRESHOLD, "files": files}
+
+
 def pristine_core_copy(root: Optional[Path]) -> bool:
     """SP-20: the project's core copy exists and every file matches its MANIFEST."""
     if root is None:

@@ -191,8 +191,9 @@ def slot_of(record: Dict[str, Any]) -> str:
 
 
 def amend(records: List[Dict[str, Any]], slot: str, duration_ms: Optional[int],
-          tokens: Optional[int]) -> Tuple[List[str], List[str]]:
-    """Completes, in place, the null measurements of the last entry of `slot`.
+          tokens: Optional[int], add: bool = False) -> Tuple[List[str], List[str]]:
+    """Completes, in place, the null measurements of the last entry of `slot`; with `add`, the values
+    are added to those already logged (a relaunched agent measured over several calls, issue #10).
     Returns (amended fields, warnings); never raises on a measurement defect."""
     matches = [i for i, r in enumerate(records) if slot_of(r) == slot]
     if not matches:
@@ -205,6 +206,9 @@ def amend(records: List[Dict[str, Any]], slot: str, duration_ms: Optional[int],
             continue
         if record.get(key) is None:
             record[key] = value
+            amended.append(key)
+        elif add:
+            record[key] = record[key] + value
             amended.append(key)
         elif record[key] != value:
             warnings.append("%s already logged for %s (%r): kept, %r ignored" % (key, slot, record[key], value))

@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sys
+from pathlib import Path
 import unittest
 from unittest import mock
 
@@ -567,3 +568,26 @@ class TestModeGuardTest(helpers.TempDirCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SplitDiffTest(helpers.TempDirCase):
+    def test_a_big_diff_is_cut_into_one_file_per_changed_file(self):
+        """Issue #10: `diff --split` -> one .diff per file, index with sizes; a second split rewrites the folder."""
+        text = ("diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -1 +1 @@\n-x\n+y\n"
+                "diff --git a/docs/b c.md b/docs/b c.md\n--- a/docs/b c.md\n+++ b/docs/b c.md\n@@ -1 +1 @@\n-p\n+q\n")
+        folder = self.tmp / "split"
+        index = ghflow.split_diff(text, folder)
+        self.assertEqual([f["file"] for f in index["files"]], ["src/a.py", "docs/b c.md"])
+        self.assertEqual(sum(f["bytes"] for f in index["files"]), index["total_bytes"])
+        self.assertTrue(Path(index["files"][0]["diff"]).read_text(encoding="utf-8").startswith("diff --git a/src/a.py"))
+        again = ghflow.split_diff(text.split("diff --git a/docs")[0], folder)
+        self.assertEqual(len(list(folder.glob("*.diff"))), len(again["files"]))
+
+    def test_quoted_paths_get_their_own_file_and_nothing_is_dropped(self):
+        """A path git C-quotes (non-ASCII, core.quotePath) starts its own chunk, first or not."""
+        quoted = ('diff --git "a/caf\\303\\251.md" "b/caf\\303\\251.md"\n--- "a/caf\\303\\251.md"\n'
+                  '+++ "b/caf\\303\\251.md"\n@@ -1 +1 @@\n-x\n+y\n')
+        plain = "diff --git a/src/a.py b/src/a.py\n@@ -1 +1 @@\n-x\n+y\n"
+        index = ghflow.split_diff(quoted + plain + quoted, self.tmp / "split")
+        self.assertEqual([f["file"] for f in index["files"]], ["café.md", "src/a.py", "café.md"])
+        self.assertEqual(sum(f["bytes"] for f in index["files"]), index["total_bytes"])

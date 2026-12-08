@@ -27,9 +27,9 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from hcore import CORE_VERSION  # noqa: E402
-from hcore import (aliases, audit, autoupgrade, automerge, batch, blocks, bs, chain, counters, cx,  # noqa: E402
+from hcore import (aliases, audit, autoupgrade, automerge, batch, blocks, bs, budgets, chain, counters, cx,  # noqa: E402
                    doctor, factory, findings, fusion, gates, ghflow, history, hooks_install, interp, journal, lab,
-                   labrun, loop, models, plugin, prioritize, profiles, registry, runs, scan, scope, scout, shippr, specfile,
+                   labrun, loop, models, plugin, prioritize, profiles, quiet, registry, runs, scan, scope, scout, shippr, specfile,
                    stack, stamp, stops, stuck, tshirt, unified, upgrade, verdicts, version, worktrees)
 from hcore import proc  # noqa: E402
 from hcore import queue as queue_mod  # noqa: E402
@@ -210,7 +210,7 @@ def cmd_journal_amend(args: argparse.Namespace) -> int:
     duration = _count_arg("--duration-ms", args.duration_ms, warnings)
     tokens = _count_arg("--tokens", args.tokens, warnings)
     records = journal.read(run)
-    amended, more = journal.amend(records, args.slot, duration, tokens)
+    amended, more = journal.amend(records, args.slot, duration, tokens, args.add)
     if amended:
         runs.write_atomic(run, journal.dumps(records))
     result: Dict[str, Any] = {"slot": args.slot, "amended": amended}
@@ -218,6 +218,16 @@ def cmd_journal_amend(args: argparse.Namespace) -> int:
         result["journal_warnings"] = warnings + more
     emit(result)
     return 0
+
+
+def cmd_quiet(args: argparse.Namespace) -> int:
+    """Issue #12: a command's full output to a log, a bounded summary to the agent; its exit code is kept."""
+    command = args.command[1:] if args.command and args.command[0] == "--" else args.command
+    if not command:
+        raise Usage("quiet expects a command: harness.py quiet -- <command>")
+    result = quiet.run(Path(args.root), command)
+    emit(result)
+    return 0 if result["exit_code"] == 0 else 1
 
 
 def cmd_begin(args: argparse.Namespace) -> int:
@@ -848,15 +858,35 @@ def cmd_fr_record(args: argparse.Namespace) -> int:
     if state.get("profile") and loop.machine_of(profiles.get(state["profile"])) == "lab":
         return cmd_lr_record(args)
     measure = _measure(state, args, args.agent)
-    decision, fields = factory.record(state, args.agent, read_output(args.output), args.dead)
+    output = read_output(args.output)
+    decision, fields = factory.record(state, args.agent, output, args.dead)
     model = _model(args, state, factory.AGENT_ROLES[args.agent])
     extra = _profile_extra(state)
+    if args.agent == factory.BUILDER and output and not args.dead:
+        missing = factory.missing_tests(Runner(cwd=state["root"]), factory.tests_announced(output))
+        if missing:
+            decision["missing_tests"] = missing     # issue #10: announced by the Builder, found nowhere
+    over = budgets.check(args.agent, measure["tokens"], measure["duration_ms"], budgets.limits(Path(state["root"])))
+    if over:
+        decision["budget_warnings"] = over          # issues #10 and #12: never blocking
+        extra["over_budget"] = True
     if decision["action"] == "success" and state.get("spec"):
-        # BQ-09: the spec is delivered at success, whatever the policy.
+        # BQ-09: the spec is delivered at success, whatever the policy, unless it declares
+        # `Delivered when:` (issue #10): then it stays approved until the user confirms the condition.
+        path = Path(state["root"]) / state["spec"]
         try:
-            done = specfile.set_role(Path(state["root"]) / state["spec"], "delivered")
-            extra["spec_status"] = done["to"]
-            decision["spec_status"] = done["to"]
+            condition = specfile.parse(path.read_text(encoding="utf-8-sig"))["delivered_when"]
+            if condition:
+                # Versioned marker: the delivery commit carries it, so a worktree, a batch slot or another
+                # clone sees the spec verified, never eligible again.
+                decision["delivery_condition"] = condition
+                decision["spec_status_command"] = "H spec set-status %s DELIVERED" % state["spec"]
+                extra["delivery_condition"] = condition
+                specfile.set_header(path, "verified", Path(run).stem)
+            else:
+                done = specfile.set_role(path, "delivered")
+                extra["spec_status"] = done["to"]
+                decision["spec_status"] = done["to"]
         except (specfile.SpecError, OSError) as exc:
             decision["spec_status_warning"] = str(exc)
     elif decision["action"] == "fail":
@@ -971,7 +1001,12 @@ def cmd_sp_pr_state(args: argparse.Namespace) -> int:
 
 def cmd_sp_diff(args: argparse.Namespace) -> int:
     run, state, run_cmd, _ = _ship_ctx(args)
-    sys.stdout.write(ghflow.collect_diff(run_cmd, state))
+    text = ghflow.collect_diff(run_cmd, state)
+    if args.split:
+        folder = Path(state["root"]) / runs.RUNS_DIR / ("diff-pr%s-round%s" % (state.get("pr"), state.get("round")))
+        emit(ghflow.split_diff(text, folder))
+        return 0
+    sys.stdout.write(text)
     return 0
 
 
@@ -2095,7 +2130,13 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--slot", required=True, help="agent, reviewer:<theme> or validator:<id>")
     q.add_argument("--duration-ms", default=None, help="fills a null duration_ms")
     q.add_argument("--tokens", default=None, help="fills null tokens")
+    q.add_argument("--add", action="store_true",
+                   help="adds to the logged values (an agent relaunched, measured over several calls)")
     q.set_defaults(func=cmd_journal_amend)
+    p = sub.add_parser("quiet", help="runs a command, full output to .harness/runs/quiet-*.log, a bounded summary out")
+    p.add_argument("--root", default=".")
+    p.add_argument("command", nargs=argparse.REMAINDER, help="-- <command> (one argument: a shell string)")
+    p.set_defaults(func=cmd_quiet)
     p = sub.add_parser("begin", help="timestamp before an agent call")
     p.add_argument("--run", required=True)
     p.add_argument("--slot", required=True, help="agent, reviewer:<theme> or validator:<id>")
@@ -2627,6 +2668,9 @@ def build_parser() -> argparse.ArgumentParser:
                        ("threads", cmd_sp_threads), ("end-round", cmd_sp_end_round)):
         q = psub.add_parser(name)
         q.add_argument("--run", required=True)
+        if name == "diff":
+            q.add_argument("--split", action="store_true",
+                           help="one diff file per changed file under .harness/runs/, an index on stdout")
         q.set_defaults(func=func)
     q = psub.add_parser("pr")
     q.add_argument("--run", required=True)
