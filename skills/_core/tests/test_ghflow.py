@@ -474,6 +474,8 @@ class RoundFlowTest(helpers.TempDirCase):
             .on(("git", "worktree", "list"), out=listing)
         result = ghflow.merge(run, self.st, check_only=False)
         self.assertIn("/repo", result["local"])
+        self.assertEqual(run.called("gh", "pr", "merge"), [["gh", "pr", "merge", "7", "--merge"]])
+        self.assertTrue(run.called("git", "push", "origin", "--delete", self.st["branch"]))
         self.assertTrue(run.called("git", "fetch", "origin", "main"))
         self.assertFalse(run.called("git", "checkout"))
 

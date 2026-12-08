@@ -325,11 +325,16 @@ def merge(run: Run, state: Dict[str, Any], check_only: bool) -> Dict[str, Any]:
         result = shippr.summary(state)
         result["pr_state"] = pr_state(run, state["pr"])
         return result
-    if not state.get("merged"):                      # a retry after a failed local update never merges twice
-        _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge", "--delete-branch"]), "gh pr merge")
-        state["merged"] = True
-    result = {"merged": True, "pr": state["pr"], "target": state["target"]}
     holder = target_held_elsewhere(run, state["target"])
+    if not state.get("merged"):                      # a retry after a failed local update never merges twice
+        if holder:                                   # --delete-branch would switch to the target, held elsewhere (SM-06)
+            _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge"]), "gh pr merge")
+            state["merged"] = True
+            _must(run(["git", "push", "origin", "--delete", state["branch"]]), "git push origin --delete")
+        else:
+            _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge", "--delete-branch"]), "gh pr merge")
+            state["merged"] = True
+    result = {"merged": True, "pr": state["pr"], "target": state["target"]}
     if holder:                                       # git refuses to check out a branch used by another worktree
         _must(run(["git", "fetch", "origin", state["target"]]), "git fetch")
         result["local"] = "%s is checked out in %s: fetched only, pull it there" % (state["target"], holder)
