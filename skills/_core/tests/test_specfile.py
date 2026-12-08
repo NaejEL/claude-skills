@@ -153,6 +153,25 @@ class FileTest(helpers.TempDirCase):
         self.assertEqual(d["action"], "success")
         self.assertEqual((self.tmp / rel).read_text(encoding="utf-8").splitlines()[0], "Statut : LIVREE")
 
+    def test_bq09_a_delivery_condition_keeps_the_spec_approved(self):
+        """BQ-09, issue #10: `Delivered when:` -> success leaves the spec approved and returns the condition."""
+        rel = phase4.write_spec(self.tmp, "SPEC-a.md", phase4.spec_text(
+            "APPROVED", header=["Delivered when: the device acceptance folder exists"]))
+        self.assertEqual(specfile.parse((self.tmp / rel).read_text(encoding="utf-8"))["delivered_when"],
+                         "the device acceptance folder exists")
+        src = helpers.write_output(self.tmp, "factory-run-arguments.txt", rel)
+        run = out(self, helpers.harness(["factory-run", "start", "--arguments-file", src], self.tmp))["run"]
+        for agent, output in (("factory-builder", None), ("factory-verifier", helpers.verifier_block("APPROVED", True))):
+            args = ["factory-run", "record", "--run", run, "--agent", agent, "--model", "inherit", "--duration-ms", "1"]
+            if output:
+                args += ["--output", helpers.write_output(self.tmp, "verifier-1.md", output)]
+            d = out(self, helpers.harness(args, self.tmp))
+        self.assertEqual(d["action"], "success")
+        self.assertEqual(d["delivery_condition"], "the device acceptance folder exists")
+        self.assertIn("set-status", d["spec_status_command"])
+        self.assertEqual(specfile.parse((self.tmp / rel).read_text(encoding="utf-8"))["role"], "ready")
+        self.assertIsNone(specfile.parse("Status: APPROVED\nDelivered when: none\n")["delivered_when"])
+
     def test_bq05_bq06_settle_under_auto(self):
         """BQ-05, BQ-06, CA-11: a blocking question stops (spec BLOQUEE, event, STOP); otherwise the defaults are applied."""
         phase4.stamp(self.tmp, autonomy="auto")

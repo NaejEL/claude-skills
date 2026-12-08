@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from . import gates, proc, runs
+from . import gates, proc, runs, specfile
 
 BILLING_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
 DEFAULT_TOOLS = ("Read", "Edit", "Write", "Glob", "Grep", "Bash", "Agent")
@@ -488,6 +488,7 @@ def deliver(run_cmd, root: Path, state: Dict[str, Any], target: str, trailers: S
         res = run_cmd(["git", "checkout", "-b", branch])
         if not res.ok:
             raise ChainStop("child", "git checkout -b %s failed: %s" % (branch, (res.err or res.out).strip()))
+    ticked = tick_roadmap(root, spec)
     for cmd in (["git", "add", "-A"],):
         res = run_cmd(cmd)
         if not res.ok:
@@ -499,4 +500,43 @@ def deliver(run_cmd, root: Path, state: Dict[str, Any], target: str, trailers: S
     if not res.ok:
         raise ChainStop("child", "git commit failed: %s" % (res.err or res.out).strip())
     commit = run_cmd(["git", "rev-parse", "HEAD"]).out.strip()
-    return {"delivered": True, "branch": branch, "commit": commit, "target": target, "message": message}
+    return {"delivered": True, "branch": branch, "commit": commit, "target": target, "message": message,
+            "roadmap": ticked}
+
+
+ROADMAP_FILES = ("ROADMAP.md", "docs/ROADMAP.md")
+_UNCHECKED = re.compile(r"^(?P<lead>[ \t]*[-*+][ \t]+\[) (?P<rest>\].*)$")
+
+
+def tick_roadmap(root: Path, spec: str) -> Dict[str, Any]:
+    """Issue #10: the unchecked roadmap entries that name a delivered spec are checked, in the
+    delivery commit. A spec not DELIVERED (a `Delivered when:` condition pending) ticks nothing."""
+    path = Path(root) / spec
+    try:
+        if specfile.parse(path.read_text(encoding="utf-8-sig"))["role"] != "delivered":
+            return {"ticked": [], "reason": "the spec is not DELIVERED"}
+    except OSError:
+        return {"ticked": [], "reason": "the spec is unreadable"}
+    stem = path.stem
+    ticked: List[str] = []
+    for rel in ROADMAP_FILES:
+        target = Path(root) / rel
+        try:
+            raw = target.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        lines = raw.split("\n")
+        changed = False
+        for i, line in enumerate(lines):
+            m = _UNCHECKED.match(line)
+            if m and re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(stem), line):
+                lines[i] = m.group("lead") + "x" + m.group("rest")
+                ticked.append("%s:%d" % (rel, i + 1))
+                changed = True
+        if changed:
+            target.write_bytes("\n".join(lines).encode("utf-8"))
+    present = [rel for rel in ROADMAP_FILES if (Path(root) / rel).is_file()]
+    result: Dict[str, Any] = {"ticked": ticked}
+    if present and not ticked:
+        result["reason"] = "no unchecked entry of %s names %s: update it by hand if it should" % (", ".join(present), stem)
+    return result

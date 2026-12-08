@@ -32,6 +32,23 @@ class WorktreeTest(helpers.TempDirCase):
         self.assertTrue((expected / "README.md").is_file())
         self.assertEqual(helpers.git(expected, "rev-parse", "--abbrev-ref", "HEAD").strip(), "factory/spec-a")
 
+    def test_wt02_the_code_index_of_the_new_worktree_is_built_there(self):
+        """WT-02, issue #12: a versioned .claude/rgkb/rgkb.py is run with `index` inside the new worktree."""
+        self.assertEqual(self.create(slug="no-kb")["knowledge"], "skipped: no .claude/rgkb/rgkb.py")
+        tool = self.work / ".claude" / "rgkb" / "rgkb.py"
+        tool.parent.mkdir(parents=True)
+        tool.write_text("import pathlib, sys\n"
+                        "assert sys.argv[1:] == ['index']\n"
+                        "(pathlib.Path(__file__).resolve().parents[2] / 'indexed.txt').write_text('x')\n",
+                        encoding="utf-8")
+        helpers.git(self.work, "add", "-A")
+        helpers.git(self.work, "commit", "-q", "-m", "rgkb")
+        helpers.git(self.work, "push", "-q", "origin", "HEAD:main")
+        entry = self.create(slug="with-kb")
+        self.assertEqual(entry["knowledge"], "indexed")
+        self.assertTrue((Path(entry["path"]) / "indexed.txt").is_file())
+        self.assertFalse((self.work / "indexed.txt").exists())
+
     def test_wt02_an_existing_path_or_branch_is_never_reused(self):
         """WT-02: a second creation with the same slug gets a timestamp suffix."""
         first = self.create()

@@ -39,7 +39,8 @@ EN, FR = "en", "fr"
 HEADER_KEYS = {"blocking": ("Blocking questions", "Questions bloquantes"),
                "scope": ("Files scope", "Périmètre fichiers"),
                "depends": ("Depends on", "Dépend de"),
-               "priority": ("Priority", "Priorité")}
+               "priority": ("Priority", "Priorité"),
+               "delivered_when": ("Delivered when", "Livrée quand")}
 
 
 def _spelling(word: str) -> str:
@@ -140,6 +141,8 @@ def parse(text: str) -> Dict[str, Any]:
             else:
                 perimeter.append(glob)
     depends = [d.strip() for d in header.get("depends", "").split(",") if d.strip()]
+    condition = header.get("delivered_when", "").strip()
+    delivered_when = None if not condition or condition.lower() in NONE_WORDS else condition
     priority: Optional[int] = None
     if "priority" in header:
         try:
@@ -160,6 +163,7 @@ def parse(text: str) -> Dict[str, Any]:
     word = status_word(status or "")
     return {"status": status, "word": word.upper(), "role": role_of(word), "blocking": blocking,
             "unanswered": unanswered, "perimeter": perimeter, "depends_on": depends, "priority": priority,
+            "delivered_when": delivered_when,
             "questions": questions, "errors": errors, "status_index": index, "lang": lang}
 
 
