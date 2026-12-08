@@ -68,7 +68,7 @@ Repeat 3.1 → 3.6 until `end-round` returns an exit (SP-08): **`exhaustion`** (
 
 ### 3.1 Round scope
 
-`K diff --run <run>` (SP-15): round 1, the full PR diff; following rounds, only the diff since the HEAD before the previous round's fix commit (this commit is therefore re-read) plus the hunks of files already flagged. Never a re-review of unchanged files.
+`K diff --run <run>` (SP-15): round 1, the full PR diff; following rounds, only the diff since the HEAD before the previous round's fix commit (this commit is therefore re-read) plus the hunks of files already flagged. Never a re-review of unchanged files. When that diff exceeds 60 KB, `K diff --run <run> --split` writes one diff file per changed file under `.harness/runs/diff-pr<n>-round<r>/` and returns the index (`files[]`: file, diff path, bytes): give each reviewer the index and the per-file diffs to read, never the whole diff in its prompt.
 
 ### 3.2 Parallel reviewers
 

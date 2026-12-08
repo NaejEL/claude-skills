@@ -969,7 +969,12 @@ def cmd_sp_pr_state(args: argparse.Namespace) -> int:
 
 def cmd_sp_diff(args: argparse.Namespace) -> int:
     run, state, run_cmd, _ = _ship_ctx(args)
-    sys.stdout.write(ghflow.collect_diff(run_cmd, state))
+    text = ghflow.collect_diff(run_cmd, state)
+    if args.split:
+        folder = Path(state["root"]) / runs.RUNS_DIR / ("diff-pr%s-round%s" % (state.get("pr"), state.get("round")))
+        emit(ghflow.split_diff(text, folder))
+        return 0
+    sys.stdout.write(text)
     return 0
 
 
@@ -2611,6 +2616,9 @@ def build_parser() -> argparse.ArgumentParser:
                        ("threads", cmd_sp_threads), ("end-round", cmd_sp_end_round)):
         q = psub.add_parser(name)
         q.add_argument("--run", required=True)
+        if name == "diff":
+            q.add_argument("--split", action="store_true",
+                           help="one diff file per changed file under .harness/runs/, an index on stdout")
         q.set_defaults(func=func)
     q = psub.add_parser("pr")
     q.add_argument("--run", required=True)

@@ -165,6 +165,28 @@ def collect_diff(run: Run, state: Dict[str, Any]) -> str:
     return out
 
 
+SPLIT_THRESHOLD = 60000          # bytes: beyond, reviewers get one diff file per changed file (issue #10)
+_FILE_HEADER = re.compile(r"^diff --git a/(?P<a>.+?) b/(?P<b>.+)$", re.M)
+
+
+def split_diff(text: str, folder: Path) -> Dict[str, Any]:
+    """Issue #10: a diff too big for one reviewer prompt, cut into one file per changed file under `folder`
+    (rewritten each time); the index lists them with their size."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.diff"):
+        old.unlink()
+    starts = [m.start() for m in _FILE_HEADER.finditer(text)] + [len(text)]
+    files = []
+    for n, (begin, end) in enumerate(zip(starts, starts[1:]), 1):
+        chunk = text[begin:end]
+        name = _FILE_HEADER.match(chunk).group("b")
+        dest = folder / ("%03d-%s.diff" % (n, re.sub(r"[^A-Za-z0-9._-]+", "_", name)[-80:]))
+        dest.write_text(chunk, encoding="utf-8")
+        files.append({"file": name, "diff": str(dest), "bytes": len(chunk.encode("utf-8"))})
+    return {"split": True, "total_bytes": len(text.encode("utf-8")), "threshold": SPLIT_THRESHOLD, "files": files}
+
+
 def pristine_core_copy(root: Optional[Path]) -> bool:
     """SP-20: the project's core copy exists and every file matches its MANIFEST."""
     if root is None:
