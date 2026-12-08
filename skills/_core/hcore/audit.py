@@ -794,6 +794,9 @@ def consolidate(state: Dict[str, Any]) -> Dict[str, Any]:
 
 # ------------------------------------------------------ plan (LA-10, AA-02, VA-02, TS-05)
 
+PROTECTED_SEVERITIES = ("critical", "major")      # issue #1: never relegated by the ceiling
+
+
 def plan(state: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     """What the ceiling and the arbitration leave of the delivered findings.
     `data` is the render data of the skill (findings -> milestone / not_retained /
@@ -823,9 +826,11 @@ def plan(state: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
                 raise AuditUsage("data: finding %s needs a milestone, or not_retained" % f["id"])
             work.append(dict(f, milestone=int(number)))
         work.sort(key=lambda f: f["milestone"])
-        capped = tshirt.apply_cap(tshirt.plan_specs(work, "category-milestone"), cap)
+        heavy = {f["id"] for f in work if f.get("severity") in PROTECTED_SEVERITIES}
+        capped = tshirt.apply_cap_protecting(tshirt.plan_specs(work, "category-milestone"), cap,
+                                             lambda s: bool(heavy & set(s["findings"])))
         kept_ids = {i for s in capped["kept"] for i in s["findings"]}
-        return {"specs": capped["kept"], "excess_specs": capped["excess"],
+        return {"specs": capped["kept"], "excess_specs": capped["excess"], "over_cap": capped["over_cap"],
                 "not_retained_cap": [f["id"] for f in work if f["id"] not in kept_ids],
                 "load": tshirt.load([f for f in work if f["id"] in kept_ids], "milestone")}
     if p.skill == "ai-lab-audit":
@@ -835,8 +840,10 @@ def plan(state: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
                 "questions": [f["id"] for f in capped["kept"]], "not_retained_cap": [f["id"] for f in capped["excess"]],
                 "load": tshirt.load(capped["kept"], "axis")}
     pool = [f for f in items if (entries.get(f["id"]) or {}).get("detail", True)]
-    capped = tshirt.apply_cap(pool, cap) if pool else {"kept": [], "excess": []}
+    capped = tshirt.apply_cap_protecting(pool, cap, lambda f: f.get("severity") in PROTECTED_SEVERITIES) \
+        if pool else {"kept": [], "excess": [], "over_cap": 0}
     return {"detailed": [f["id"] for f in capped["kept"]], "short_cap": [f["id"] for f in capped["excess"]],
+            "over_cap": capped["over_cap"],
             "quick_wins": tshirt.quick_wins(items), "raised_criticals": tshirt.raised_criticals(items),
             "load": tshirt.load(items, "axis")}
 
