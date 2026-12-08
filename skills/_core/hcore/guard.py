@@ -171,6 +171,20 @@ def _owns_data(line: str, opener: str) -> bool:
     return False
 
 
+def _logical_line(out: List[str]) -> str:
+    """The current logical line of `out`: a continuation (a `\\`+newline element, odd backslash)
+    joins physical lines; an escaped backslash (`\\\\` element) followed by a newline ends one."""
+    parts: List[str] = []
+    for piece in reversed(out):
+        if piece == "\\\n":
+            continue
+        if "\n" in piece:
+            parts.append(piece.rsplit("\n", 1)[-1])
+            break
+        parts.append(piece)
+    return "".join(reversed(parts))
+
+
 def strip_heredocs(text: str):
     """The text without the bodies of its heredocs, and the bodies that are still commands.
     A body is data only for a quoted plain delimiter, no `#` before the `<<`, and an owner that
@@ -211,8 +225,7 @@ def strip_heredocs(text: str):
                 continue
             out.append(ch)
         elif ch == "\n" and pending:
-            # The logical line: a backslash-newline joins physical lines into one command.
-            line = re.split(r"(?<!\\)\n", "".join(out))[-1].replace("\\\n", "")
+            line = _logical_line(out)
             data = len(pending) == 1 and pending[0][2] and _owns_data(line, pending[0][3])
             out.append("\n")
             hashed = False

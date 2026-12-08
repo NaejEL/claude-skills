@@ -88,6 +88,10 @@ class TableTest(helpers.TempDirCase):
         self.assertIsNotNone(guard.analyze("sh -s \\\ncat <<'EOF'\n%sEOF\n" % body, deletable=check))
         self.assertIsNotNone(guard.analyze("bash \\\n  <<'EOF'\n%sEOF\n" % body, deletable=check))
         self.assertIsNone(guard.analyze("echo hi \\\n  there\ncat <<'EOF'\n%sEOF\n" % body, deletable=check))
+        # an escaped backslash before the newline ends the line: the next line's owner decides
+        self.assertIsNotNone(guard.analyze("tee \\\\\nbash <<'EOF'\n%sEOF\n" % body, deletable=check))
+        self.assertIsNotNone(guard.analyze("git commit -F - \\\\\nsh <<'EOF'\n%sEOF\n" % body, deletable=check))
+        self.assertIsNone(guard.analyze("echo C:\\\\\ncat <<'EOF'\n%sEOF\n" % body, deletable=check))
         self.assertIsNone(guard.analyze("echo $((1<<2))\ngit status\n", deletable=check))
         self.assertIsNotNone(guard.analyze("echo $((1<<2))\ngit push -f\n", deletable=check))
 
