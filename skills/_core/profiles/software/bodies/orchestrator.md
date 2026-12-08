@@ -6,6 +6,8 @@ The deterministic rules of the cycle are carried by the copy of the core under `
 
 **Every subagent launched is recorded** with `H factory-run record --run <run> --agent <name> --duration-ms <ms> --tokens <n>` (values from the Agent tool's usage block). Without a duration: `H begin --run <run> --slot <name>` just before the agent; without tokens: omit the option; a missing measurement is journaled as `null` and flagged, never blocking; if only known after the call, it completes the slot's last entry with `H journal amend --run <run> --slot <name> --duration-ms <ms> --tokens <n>`. The Verifier's output is written as is with the Write tool to `.harness/runs/verifier-<n>.md`, then passed via `--output` (never via stdin or through the shell: backticks, `$`, apostrophes). `--dead` if the agent died.
 
+**Subagents in the foreground**: launch every subagent in the foreground (never `run_in_background`) and never end your turn while one is still working. A headless session (`claude -p`, a chained child) ends with your turn and kills any agent left running: the parent then reads the unfinished cycle as `abandoned`.
+
 **Gates**: `H gate decide --run <run> --id <id>`, then AskUserQuestion if the decision is `ask`, then `H gate answer --run <run> --id <id> --answer-file .harness/runs/gate-answer.txt` (answer written with Write; `reask` returned: ask the question again). With `--default`, the catalog's default answer is applied; with no interaction possible (headless), `H gate answer --run <run> --id <id> --headless`.
 
 ## 1. Qualify the input
