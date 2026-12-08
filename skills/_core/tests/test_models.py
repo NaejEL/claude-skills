@@ -135,6 +135,10 @@ class RolesTest(helpers.TempDirCase):
         self.assertEqual(explicit["models"]["lab.math"], "fable")
         self.assertEqual(explicit["models"]["factory.builder"], "opus")
         self.assertEqual(explicit["models"]["audit.validator"], "haiku")
+        self.assertEqual(explicit["models"]["shippr.reviewer"], "sonnet")      # issue #9: ship-pr never on inherit
+        self.assertEqual(explicit["models"]["shippr.validator"], "haiku")
+        for name in ("economy", "quality"):
+            self.assertEqual(set(models.SHIPPR_ROLES) - set(models.PRESETS[name]), set(), name)
         self.assertEqual(helpers.harness(["models", "write", "--preset", "nope"], self.tmp).returncode, 2)
 
     def test_x6_extract_option_keeps_the_need_verbatim(self):

@@ -62,9 +62,11 @@ PRESETS: Dict[str, Optional[Dict[str, str]]] = {
     "lab-custom": None,
     # X10: generic presets for the factory and the audits.
     "economy": {"factory.planner": "sonnet", "factory.builder": "sonnet", "factory.verifier": "sonnet",
-                "audit.auditor": "sonnet", "audit.validator": "haiku"},
+                "audit.auditor": "sonnet", "audit.validator": "haiku",
+                "shippr.reviewer": "sonnet", "shippr.validator": "haiku"},
     "quality": {"factory.planner": "opus", "factory.builder": "opus", "factory.verifier": "opus",
-                "audit.auditor": "opus", "audit.validator": "sonnet"},
+                "audit.auditor": "opus", "audit.validator": "sonnet",
+                "shippr.reviewer": "opus", "shippr.validator": "sonnet"},
 }
 
 MODEL_BLOCK = "harness.model"

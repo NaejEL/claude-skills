@@ -465,6 +465,64 @@ class RoundFlowTest(helpers.TempDirCase):
         self.assertEqual(run.called("gh", "pr", "merge"), [["gh", "pr", "merge", "7", "--merge", "--delete-branch"]])
         self.assertEqual(run.calls[-2:], [["git", "checkout", "main"], ["git", "pull"]])
 
+    def test_sp19_target_checked_out_in_another_worktree_is_fetched_not_checked_out(self):
+        """SP-19: main is used by the main tree; merging from a plain worktree fetches instead of failing."""
+        self.st["exit"] = "exhaustion"
+        listing = ("worktree /repo\nHEAD abc\nbranch refs/heads/main\n\n"
+                   "worktree /repo-wt\nHEAD def\nbranch refs/heads/feature\n")
+        run = pr_view_state(helpers.FakeRunner()).on(("git", "rev-parse", "--show-toplevel"), out="/repo-wt\n") \
+            .on(("git", "worktree", "list"), out=listing)
+        result = ghflow.merge(run, self.st, check_only=False)
+        self.assertIn("/repo", result["local"])
+        self.assertEqual(run.called("gh", "pr", "merge"), [["gh", "pr", "merge", "7", "--merge"]])
+        self.assertTrue(run.called("git", "push", "origin", "--delete", self.st["branch"]))
+        self.assertTrue(run.called("git", "fetch", "origin", "main"))
+        self.assertFalse(run.called("git", "checkout"))
+
+    def _held_elsewhere(self, run):
+        listing = ("worktree /repo\nHEAD abc\nbranch refs/heads/main\n\n"
+                   "worktree /repo-wt\nHEAD def\nbranch refs/heads/feature\n")
+        return pr_view_state(run).on(("git", "rev-parse", "--show-toplevel"), out="/repo-wt\n") \
+            .on(("git", "worktree", "list"), out=listing)
+
+    def test_sp19_remote_branch_already_auto_deleted_is_not_a_failure(self):
+        """SP-19: GitHub deleted the head branch at merge; the push --delete refusal is tolerated."""
+        self.st["exit"] = "exhaustion"
+        run = self._held_elsewhere(helpers.FakeRunner()).on(
+            ("git", "push", "origin", "--delete"), code=1,
+            err="error: unable to delete 'feature': remote ref does not exist")
+        result = ghflow.merge(run, self.st, check_only=False)
+        self.assertTrue(result["merged"])
+        self.assertTrue(self.st["branch_deleted"])
+        self.assertTrue(run.called("git", "fetch", "origin", "main"))
+
+    def test_sp19_a_failed_remote_branch_delete_is_retried(self):
+        """SP-19: the remote delete failed after the merge; the retry deletes it without merging again."""
+        self.st["exit"] = "exhaustion"
+        run = self._held_elsewhere(helpers.FakeRunner()).on(
+            ("git", "push", "origin", "--delete"), code=1, err="fatal: unable to access: timeout")
+        with self.assertRaises(Stop):
+            ghflow.merge(run, self.st, check_only=False)
+        self.assertTrue(self.st["merged"])
+        self.assertFalse(self.st["branch_deleted"])
+        retry = self._held_elsewhere(helpers.FakeRunner())
+        ghflow.merge(retry, self.st, check_only=False)
+        self.assertFalse(retry.called("gh", "pr", "merge"))
+        self.assertTrue(retry.called("git", "push", "origin", "--delete", self.st["branch"]))
+        self.assertTrue(self.st["branch_deleted"])
+
+    def test_sp19_a_retry_after_a_failed_local_update_does_not_merge_twice(self):
+        """SP-19: `merged` is set as soon as GitHub merged; the retry only redoes the local update."""
+        self.st["exit"] = "exhaustion"
+        run = pr_view_state(helpers.FakeRunner()).on(("git", "checkout"), code=1, err="busy")
+        with self.assertRaises(Stop):
+            ghflow.merge(run, self.st, check_only=False)
+        self.assertTrue(self.st["merged"])
+        retry = pr_view_state(helpers.FakeRunner())
+        ghflow.merge(retry, self.st, check_only=False)
+        self.assertFalse(retry.called("gh", "pr", "merge"))
+        self.assertTrue(retry.called("git", "checkout", "main"))
+
 
 class ExcludeTest(helpers.TempDirCase):
     def test_ca11_exclude_hides_journal_and_registry_idempotent(self):

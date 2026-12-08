@@ -34,11 +34,12 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from . import findings, history, registry as registry_mod, shippr, version
+from . import findings, history, registry as registry_mod, shippr, version, worktrees
 from .proc import Result
 
 HTTP_422 = re.compile(r"\bHTTP 422\b")   # gh message: "... (HTTP 422)"
 DIFF_TOO_LARGE = re.compile(r"\bHTTP 406\b|too_large|exceeded the maximum number of lines")   # SP-20
+REMOTE_REF_GONE = re.compile(r"remote ref does not exist")   # git push --delete of a branch GitHub already deleted
 CORE_COPY = ".claude/harness"
 
 Run = Callable[..., Result]
@@ -325,8 +326,39 @@ def merge(run: Run, state: Dict[str, Any], check_only: bool) -> Dict[str, Any]:
         result = shippr.summary(state)
         result["pr_state"] = pr_state(run, state["pr"])
         return result
-    _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge", "--delete-branch"]), "gh pr merge")
+    holder = target_held_elsewhere(run, state["target"])
+    if not state.get("merged"):                      # a retry after a failed local update never merges twice
+        # --delete-branch would switch this tree to the target, held elsewhere (SM-06): delete the remote apart
+        _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge"] + ([] if holder else ["--delete-branch"])),
+              "gh pr merge")
+        state["merged"] = True
+        state["branch_deleted"] = not holder
+    result = {"merged": True, "pr": state["pr"], "target": state["target"]}
+    if holder:                                       # git refuses to check out a branch used by another worktree
+        if not state.get("branch_deleted"):          # retried until done; already gone (auto-delete) counts as done
+            res = run(["git", "push", "origin", "--delete", state["branch"]])
+            if not res.ok and not REMOTE_REF_GONE.search(res.err + res.out):
+                _must(res, "git push origin --delete")
+            state["branch_deleted"] = True
+        _must(run(["git", "fetch", "origin", state["target"]]), "git fetch")
+        result["local"] = "%s is checked out in %s: fetched only, pull it there" % (state["target"], holder)
+        return result
     _must(run(["git", "checkout", state["target"]]), "git checkout")
     _must(run(["git", "pull"]), "git pull")
-    state["merged"] = True
-    return {"merged": True, "pr": state["pr"], "target": state["target"]}
+    return result
+
+
+def target_held_elsewhere(run: Run, target: str) -> Optional[str]:
+    """The worktree, other than this one, where `target` is checked out (None when free or unknown)."""
+    top = run(["git", "rev-parse", "--show-toplevel"])
+    if not top.ok or not top.out.strip():
+        return None
+    try:
+        items = worktrees.listed(run)
+    except worktrees.WorktreeError:
+        return None
+    here = worktrees._norm(top.out.strip())
+    for item in items:
+        if item["branch"] == target and item["path"] and worktrees._norm(item["path"]) != here:
+            return item["path"]
+    return None
