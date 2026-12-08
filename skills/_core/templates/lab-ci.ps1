@@ -12,14 +12,19 @@ $ErrorActionPreference = 'Stop'
 
 $repoDir = Split-Path -Parent $PSScriptRoot
 
+# A relative path is read from the current folder when it exists there, else from the repository root;
+# it is made absolute because claude runs from the root.
+if (-not [System.IO.Path]::IsPathRooted($Protocol)) {
+    if (Test-Path -LiteralPath $Protocol -PathType Leaf) { $Protocol = (Resolve-Path -LiteralPath $Protocol).Path }
+    else { $Protocol = Join-Path $repoDir $Protocol }
+}
+
 if (-not (Test-Path -LiteralPath $Protocol -PathType Leaf)) {
     Write-Error "Protocol not found: $Protocol"
     exit 1
 }
 
-# The first status line, exactly as `labrun.entry` reads it (stripped, whole line).
-$statusLine = (Select-String -LiteralPath $Protocol -Pattern '^\s*(status|statut)' | Select-Object -First 1 | ForEach-Object { $_.Line.Trim() })
-if (($statusLine -cne 'Status: PRE-REGISTERED') -and ($statusLine -cne 'Statut : PRE-ENREGISTRE')) {
+if (-not (Select-String -LiteralPath $Protocol -Pattern '^\s*(Status\s*:\s*PRE-REGISTERED|Statut\s*:\s*PRE-ENREGISTRE)' -Quiet)) {
     Write-Error "Protocol not pre-registered: '$Protocol' does not contain 'Status: PRE-REGISTERED' (or the French 'Statut : PRE-ENREGISTRE'). A CI cycle requires a protocol approved by the PI."
     exit 1
 }
@@ -52,8 +57,20 @@ Write-Host "Log     : $logFile"
 
 $env:CLAUDE_CODE_DISABLE_BACKGROUND_TASKS = '1'
 $env:CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS = '0'
-& claude @claudeArgs | Tee-Object -FilePath $logFile
-$status = $LASTEXITCODE
+$null = Get-Command claude -ErrorAction Stop
+$status = $null
+Push-Location $repoDir
+# 'Continue': under 'Stop', Windows PowerShell 5.1 turns each redirected stderr line into a terminating error.
+$ErrorActionPreference = 'Continue'
+try {
+    & claude @claudeArgs 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $logFile
+    $status = $LASTEXITCODE
+}
+finally {
+    $ErrorActionPreference = 'Stop'
+    Pop-Location
+}
+if ($null -eq $status) { $status = 1 }
 
 Write-Host "claude exit: exit code $status"
 exit $status

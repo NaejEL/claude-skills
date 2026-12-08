@@ -112,6 +112,14 @@ class RolesTest(helpers.TempDirCase):
         self.assertEqual(models.entry("inherit"), {"model": "inherit", "pass_param": False})
         self.assertEqual(models.entry("haiku"), {"model": "haiku", "pass_param": True})
 
+    def test_all_inherit_is_flagged_a_routed_role_is_not(self):
+        """Issue #11: when every role inherits, the resolution warns and names the preset."""
+        res = models.resolve_root(self.tmp, models.FACTORY_ROLES)
+        self.assertTrue(any("preset economy" in w for w in res["warnings"]))
+        self.write("models.json", {"factory.builder": "sonnet"})
+        res = models.resolve_root(self.tmp, models.FACTORY_ROLES)
+        self.assertFalse(any("preset economy" in w for w in res["warnings"]))
+
     def test_md08_presets_merge_without_overwriting(self):
         """MD-08: presets as data; writing completes missing keys, keeps existing ones."""
         for name in ("lab-inherit", "lab-experts", "lab-interpretation", "lab-custom", "economy", "quality"):
@@ -135,6 +143,10 @@ class RolesTest(helpers.TempDirCase):
         self.assertEqual(explicit["models"]["lab.math"], "fable")
         self.assertEqual(explicit["models"]["factory.builder"], "opus")
         self.assertEqual(explicit["models"]["audit.validator"], "haiku")
+        self.assertEqual(explicit["models"]["shippr.reviewer"], "sonnet")      # issue #9: ship-pr never on inherit
+        self.assertEqual(explicit["models"]["shippr.validator"], "haiku")
+        for name in ("economy", "quality"):
+            self.assertEqual(set(models.SHIPPR_ROLES) - set(models.PRESETS[name]), set(), name)
         self.assertEqual(helpers.harness(["models", "write", "--preset", "nope"], self.tmp).returncode, 2)
 
     def test_x6_extract_option_keeps_the_need_verbatim(self):

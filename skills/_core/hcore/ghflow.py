@@ -8,6 +8,10 @@
 # - SP-15: collects the round diff (round 1: gh pr diff; afterwards:
 #   git diff <HEAD before the previous round's fix>..HEAD, hence the fix
 #   commit, + files already flagged).
+# - SP-20: GitHub refuses a PR diff over its size limit (HTTP 406, too_large):
+#   round 1 then reads `git diff origin/<target>...HEAD` locally, without the
+#   core copy `.claude/harness/` when it matches its MANIFEST (a pristine copy
+#   is the published core, already reviewed upstream).
 # - SP-16: inline comment with the headRefOid re-read at posting time;
 #   on HTTP 422 only, file-level fallback then, if that also fails with
 #   HTTP 422, a PR comment as a last resort. Any other error stops the skill.
@@ -30,10 +34,13 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from . import findings, registry as registry_mod, shippr
+from . import findings, history, registry as registry_mod, shippr, version, worktrees
 from .proc import Result
 
 HTTP_422 = re.compile(r"\bHTTP 422\b")   # gh message: "... (HTTP 422)"
+DIFF_TOO_LARGE = re.compile(r"\bHTTP 406\b|too_large|exceeded the maximum number of lines")   # SP-20
+REMOTE_REF_GONE = re.compile(r"remote ref does not exist")   # git push --delete of a branch GitHub already deleted
+CORE_COPY = ".claude/harness"
 
 Run = Callable[..., Result]
 EXCLUDE_LINE = ".harness/runs/"
@@ -147,13 +154,94 @@ def find_or_create_pr(run: Run, state: Dict[str, Any], title: Optional[str] = No
 def collect_diff(run: Run, state: Dict[str, Any]) -> str:
     """SP-15."""
     if state["round"] == 1 or not state.get("prev_round_sha"):
-        return _must(run(["gh", "pr", "diff", str(state["pr"])]), "gh pr diff").out
+        res = run(["gh", "pr", "diff", str(state["pr"])])
+        if res.ok or not DIFF_TOO_LARGE.search(res.err + res.out):
+            return _must(res, "gh pr diff").out
+        return local_pr_diff(run, state)
     out = _must(run(["git", "diff", "%s..HEAD" % state["prev_round_sha"]]), "git diff").out
     flagged = sorted({c["file"] for c in state["candidates"].values() if c["status"] == "CONFIRMED"})
     if flagged:
         out += _must(run(["git", "diff", "origin/%s...HEAD" % state["target"], "--"] + flagged),
                      "git diff flagged files").out
     return out
+
+
+SPLIT_THRESHOLD = 60000          # bytes: beyond, reviewers get one diff file per changed file (issue #10)
+_FILE_HEADER = re.compile(r"^diff --git (?P<rest>.+)$", re.M)
+_QUOTED = r'"(?:[^"\\]|\\.)*"'
+_C_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13}
+
+
+def _unquote(path: str) -> str:
+    """A path git wrote C-quoted (non-ASCII bytes as octal, core.quotePath), back to text."""
+    if not (len(path) >= 2 and path[0] == path[-1] == '"'):
+        return path
+    body, out, i = path[1:-1], bytearray(), 0
+    while i < len(body):
+        if body[i] == "\\" and i + 1 < len(body):
+            octal = re.match(r"[0-7]{3}", body[i + 1:i + 4])
+            if octal:
+                out.append(int(octal.group(0), 8))
+                i += 4
+                continue
+            out.append(_C_ESCAPES.get(body[i + 1], ord(body[i + 1])))
+            i += 2
+            continue
+        out += body[i].encode("utf-8")
+        i += 1
+    return out.decode("utf-8", "replace")
+
+
+def _diff_name(rest: str) -> str:
+    """The new-side path of a `diff --git <a> <b>` header, either side quoted or not."""
+    m = re.match(r'(?:%s|a/.+?) ("b/(?:[^"\\]|\\.)*"|b/.+)$' % _QUOTED, rest)
+    side = _unquote(m.group(1)) if m else rest
+    return side[2:] if side.startswith("b/") else side
+
+
+def split_diff(text: str, folder: Path) -> Dict[str, Any]:
+    """Issue #10: a diff too big for one reviewer prompt, cut into one file per changed file under `folder`
+    (rewritten each time); the index lists them with their size."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.diff"):
+        old.unlink()
+    starts = [m.start() for m in _FILE_HEADER.finditer(text)]
+    if not starts or text[:starts[0]].strip():
+        starts.insert(0, 0)             # text before the first header is kept, never dropped
+    starts.append(len(text))
+    files = []
+    for n, (begin, end) in enumerate(zip(starts, starts[1:]), 1):
+        chunk = text[begin:end]
+        header = _FILE_HEADER.match(chunk)
+        name = _diff_name(header.group("rest")) if header else "(no file header)"
+        dest = folder / ("%03d-%s.diff" % (n, re.sub(r"[^A-Za-z0-9._-]+", "_", name)[-80:]))
+        dest.write_text(chunk, encoding="utf-8")
+        files.append({"file": name, "diff": str(dest), "bytes": len(chunk.encode("utf-8"))})
+    return {"split": True, "total_bytes": len(text.encode("utf-8")), "threshold": SPLIT_THRESHOLD, "files": files}
+
+
+def pristine_core_copy(root: Optional[Path]) -> bool:
+    """SP-20: the project's core copy exists and every file matches its MANIFEST."""
+    if root is None:
+        return False
+    dest = Path(root) / CORE_COPY
+    manifest = version.read_manifest(dest)
+    if not manifest:
+        return False
+    if any(not (dest / rel).is_file() for rel in manifest.get("files") or {}):
+        return False                    # a core file deleted from the copy is a change to review
+    states = history.copy_states(dest, dest, [])
+    return bool(states) and all(s == history.PRISTINE for s in states.values())
+
+
+def local_pr_diff(run: Run, state: Dict[str, Any]) -> str:
+    """SP-20: the whole PR diff from git, the pristine core copy left out."""
+    root = state.get("root")
+    args = ["git", "diff", "origin/%s...HEAD" % state["target"]]
+    if pristine_core_copy(Path(root) if root else None):
+        args += ["--", ".", ":(exclude)%s" % CORE_COPY]
+    return _must(run(args), "git diff (PR diff too large for GitHub)").out
 
 
 def comment_body(c: Dict[str, Any]) -> str:
@@ -293,8 +381,39 @@ def merge(run: Run, state: Dict[str, Any], check_only: bool) -> Dict[str, Any]:
         result = shippr.summary(state)
         result["pr_state"] = pr_state(run, state["pr"])
         return result
-    _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge", "--delete-branch"]), "gh pr merge")
+    holder = target_held_elsewhere(run, state["target"])
+    if not state.get("merged"):                      # a retry after a failed local update never merges twice
+        # --delete-branch would switch this tree to the target, held elsewhere (SM-06): delete the remote apart
+        _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge"] + ([] if holder else ["--delete-branch"])),
+              "gh pr merge")
+        state["merged"] = True
+        state["branch_deleted"] = not holder
+    result = {"merged": True, "pr": state["pr"], "target": state["target"]}
+    if holder:                                       # git refuses to check out a branch used by another worktree
+        if not state.get("branch_deleted"):          # retried until done; already gone (auto-delete) counts as done
+            res = run(["git", "push", "origin", "--delete", state["branch"]])
+            if not res.ok and not REMOTE_REF_GONE.search(res.err + res.out):
+                _must(res, "git push origin --delete")
+            state["branch_deleted"] = True
+        _must(run(["git", "fetch", "origin", state["target"]]), "git fetch")
+        result["local"] = "%s is checked out in %s: fetched only, pull it there" % (state["target"], holder)
+        return result
     _must(run(["git", "checkout", state["target"]]), "git checkout")
     _must(run(["git", "pull"]), "git pull")
-    state["merged"] = True
-    return {"merged": True, "pr": state["pr"], "target": state["target"]}
+    return result
+
+
+def target_held_elsewhere(run: Run, target: str) -> Optional[str]:
+    """The worktree, other than this one, where `target` is checked out (None when free or unknown)."""
+    top = run(["git", "rev-parse", "--show-toplevel"])
+    if not top.ok or not top.out.strip():
+        return None
+    try:
+        items = worktrees.listed(run)
+    except worktrees.WorktreeError:
+        return None
+    here = worktrees._norm(top.out.strip())
+    for item in items:
+        if item["branch"] == target and item["path"] and worktrees._norm(item["path"]) != here:
+            return item["path"]
+    return None

@@ -37,14 +37,19 @@ if [ -z "$protocol" ]; then
     exit 2
 fi
 
+# A relative path is read from the current folder when it exists there, else from the repository root;
+# it is made absolute because claude runs from the root.
+case "$protocol" in
+    /*) ;;
+    *) if [ -f "$protocol" ]; then protocol="$PWD/$protocol"; else protocol="$repo_dir/$protocol"; fi ;;
+esac
+
 if [ ! -f "$protocol" ]; then
     echo "Protocol not found: $protocol" >&2
     exit 1
 fi
 
-# The first status line, exactly as `labrun.entry` reads it (stripped, whole line).
-status_line="$(grep -i -m1 -E '^[[:space:]]*(status|statut)' "$protocol" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-if [ "$status_line" != "Status: PRE-REGISTERED" ] && [ "$status_line" != "Statut : PRE-ENREGISTRE" ]; then
+if ! grep -Eiq "^[[:space:]]*(Status[[:space:]]*:[[:space:]]*PRE-REGISTERED|Statut[[:space:]]*:[[:space:]]*PRE-ENREGISTRE)" "$protocol"; then
     echo "Protocol not pre-registered: '$protocol' does not contain 'Status: PRE-REGISTERED' (or the French 'Statut : PRE-ENREGISTRE')." >&2
     echo "A CI cycle requires a protocol approved by the PI." >&2
     exit 1
@@ -69,7 +74,7 @@ echo "Mode    : $([ "$yolo" -eq 1 ] && echo 'YOLO (permissions ignored)' || echo
 echo "Log     : $log_file"
 
 set +e
-"${cmd[@]}" | tee "$log_file"
+(cd "$repo_dir" && "${cmd[@]}") 2>&1 | tee "$log_file"
 status="${PIPESTATUS[0]}"
 set -e
 

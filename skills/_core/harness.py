@@ -27,10 +27,10 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from hcore import CORE_VERSION  # noqa: E402
-from hcore import (aliases, audit, autoupgrade, automerge, batch, blocks, bs, chain, counters, cx,  # noqa: E402
+from hcore import (aliases, audit, autoupgrade, automerge, batch, blocks, bs, budgets, chain, counters, cx,  # noqa: E402
                    doctor, factory, findings, fusion, gates, ghflow, history, hooks_install, interp, journal, lab,
-                   labrun, loop, models, plugin, prioritize, profiles, registry, runs, scan, scope, scout, shippr, specfile,
-                   stack, stamp, stops, tshirt, unified, upgrade, verdicts, version, worktrees)
+                   labrun, loop, models, plugin, prioritize, profiles, quiet, registry, runs, scan, scope, scout, shippr, specfile,
+                   stack, stamp, stops, stuck, tshirt, unified, upgrade, verdicts, version, worktrees)
 from hcore import proc  # noqa: E402
 from hcore import queue as queue_mod  # noqa: E402
 from hcore.proc import Runner  # noqa: E402
@@ -97,10 +97,21 @@ def _count_arg(name: str, value: Optional[str], warnings: List[str]) -> Optional
 
 
 def _run_path(value: str) -> Path:
-    path = Path(value)
-    if not runs.state_path(path).exists():
-        raise Usage("unknown run: %s" % value)
-    return path
+    """The journal of a run, from its path (`.jsonl` or `.state.json`) or its id `<skill>-<timestamp>`
+    (looked up in the current folder, then in .harness/runs/)."""
+    given = Path(value.strip())
+    name = given.name
+    for suffix in (".state.json", ".jsonl"):
+        if name.endswith(suffix):
+            name = name[: -len(suffix)]
+            break
+    folders = [given.parent] if str(given.parent) not in ("", ".") else [Path("."), Path(runs.RUNS_DIR)]
+    for folder in folders:
+        path = folder / (name + ".jsonl")
+        if runs.state_path(path).exists():
+            return path
+    raise Usage("unknown run: %s (pass its journal .harness/runs/<skill>-<timestamp>.jsonl or its id "
+                "<skill>-<timestamp>; `runs stuck` lists the open runs)" % value)
 
 
 def _measure(state: Dict[str, Any], args: argparse.Namespace, slot: str) -> Dict[str, Any]:
@@ -199,7 +210,7 @@ def cmd_journal_amend(args: argparse.Namespace) -> int:
     duration = _count_arg("--duration-ms", args.duration_ms, warnings)
     tokens = _count_arg("--tokens", args.tokens, warnings)
     records = journal.read(run)
-    amended, more = journal.amend(records, args.slot, duration, tokens)
+    amended, more = journal.amend(records, args.slot, duration, tokens, args.add)
     if amended:
         runs.write_atomic(run, journal.dumps(records))
     result: Dict[str, Any] = {"slot": args.slot, "amended": amended}
@@ -207,6 +218,16 @@ def cmd_journal_amend(args: argparse.Namespace) -> int:
         result["journal_warnings"] = warnings + more
     emit(result)
     return 0
+
+
+def cmd_quiet(args: argparse.Namespace) -> int:
+    """Issue #12: a command's full output to a log, a bounded summary to the agent; its exit code is kept."""
+    command = args.command[1:] if args.command and args.command[0] == "--" else args.command
+    if not command:
+        raise Usage("quiet expects a command: harness.py quiet -- <command>")
+    result = quiet.run(Path(args.root), command)
+    emit(result)
+    return 0 if result["exit_code"] == 0 else 1
 
 
 def cmd_begin(args: argparse.Namespace) -> int:
@@ -804,6 +825,11 @@ def cmd_fr_start(args: argparse.Namespace) -> int:
         result["need"] = rest
     if resolved["warnings"]:
         result["model_warnings"] = resolved["warnings"]
+    if choice.get("spec") and choice["mode"] != "stop":
+        shared = _scope_overlaps(root, run, choice["spec"])
+        if shared:
+            result["scope_overlaps"] = shared       # issue #10: another active cycle touches the same files
+            journal.append(run, {"event": "scope_overlap", "with": [o["spec"] for o in shared]})
     if choice["mode"] == "stop":
         # BQ-07: a blocked spec with open questions, or a delivered one, stops here.
         if choice["stop"] == "blocked":
@@ -818,6 +844,19 @@ def cmd_fr_start(args: argparse.Namespace) -> int:
     return 0
 
 
+def _scope_overlaps(root: Path, run: Path, spec: str) -> List[Dict[str, Any]]:
+    """The other active cycles whose `Files scope` meets this spec's (never blocking)."""
+    try:
+        mine = specfile.parse((Path(root) / spec).read_text(encoding="utf-8"))["perimeter"]
+        if not mine:
+            return []
+        found = stuck.overlaps(Runner(cwd=str(root)), Path(root), spec, mine)
+    except (OSError, ValueError):
+        return []
+    here = runs.state_path(run).resolve()
+    return [o for o in found if runs.state_path(Path(o["run"])).resolve() != here]
+
+
 def _profile_extra(state: Dict[str, Any]) -> Dict[str, Any]:
     """LP-07: every journal line of a routed run carries its profile."""
     return {"profile": state["profile"]} if state.get("profile") else {}
@@ -829,15 +868,35 @@ def cmd_fr_record(args: argparse.Namespace) -> int:
     if state.get("profile") and loop.machine_of(profiles.get(state["profile"])) == "lab":
         return cmd_lr_record(args)
     measure = _measure(state, args, args.agent)
-    decision, fields = factory.record(state, args.agent, read_output(args.output), args.dead)
+    output = read_output(args.output)
+    decision, fields = factory.record(state, args.agent, output, args.dead)
     model = _model(args, state, factory.AGENT_ROLES[args.agent])
     extra = _profile_extra(state)
+    if args.agent == factory.BUILDER and output and not args.dead:
+        missing = factory.missing_tests(Runner(cwd=state["root"]), factory.tests_announced(output))
+        if missing:
+            decision["missing_tests"] = missing     # issue #10: announced by the Builder, found nowhere
+    over = budgets.check(args.agent, measure["tokens"], measure["duration_ms"], budgets.limits(Path(state["root"])))
+    if over:
+        decision["budget_warnings"] = over          # issues #10 and #12: never blocking
+        extra["over_budget"] = True
     if decision["action"] == "success" and state.get("spec"):
-        # BQ-09: the spec is delivered at success, whatever the policy.
+        # BQ-09: the spec is delivered at success, whatever the policy, unless it declares
+        # `Delivered when:` (issue #10): then it stays approved until the user confirms the condition.
+        path = Path(state["root"]) / state["spec"]
         try:
-            done = specfile.set_role(Path(state["root"]) / state["spec"], "delivered")
-            extra["spec_status"] = done["to"]
-            decision["spec_status"] = done["to"]
+            condition = specfile.parse(path.read_text(encoding="utf-8-sig"))["delivered_when"]
+            if condition:
+                # Versioned marker: the delivery commit carries it, so a worktree, a batch slot or another
+                # clone sees the spec verified, never eligible again.
+                decision["delivery_condition"] = condition
+                decision["spec_status_command"] = "H spec set-status %s DELIVERED" % state["spec"]
+                extra["delivery_condition"] = condition
+                specfile.set_header(path, "verified", Path(run).stem)
+            else:
+                done = specfile.set_role(path, "delivered")
+                extra["spec_status"] = done["to"]
+                decision["spec_status"] = done["to"]
         except (specfile.SpecError, OSError) as exc:
             decision["spec_status_warning"] = str(exc)
     elif decision["action"] == "fail":
@@ -952,7 +1011,12 @@ def cmd_sp_pr_state(args: argparse.Namespace) -> int:
 
 def cmd_sp_diff(args: argparse.Namespace) -> int:
     run, state, run_cmd, _ = _ship_ctx(args)
-    sys.stdout.write(ghflow.collect_diff(run_cmd, state))
+    text = ghflow.collect_diff(run_cmd, state)
+    if args.split:
+        folder = Path(state["root"]) / runs.RUNS_DIR / ("diff-pr%s-round%s" % (state.get("pr"), state.get("round")))
+        emit(ghflow.split_diff(text, folder))
+        return 0
+    sys.stdout.write(text)
     return 0
 
 
@@ -1102,8 +1166,11 @@ def cmd_sp_merge(args: argparse.Namespace) -> int:
         settings = _ship_settings(root)
         in_worktree = worktrees.entry_of(run_cmd, root, root) is not None
         wait_min = float(settings.get("ci_wait_min", automerge.DEFAULT_CI_WAIT_MIN))
-        result = automerge.run_auto(run_cmd, root, state, list(settings.get("protected") or []), in_worktree,
-                                    wait_min, _sleeper())
+        try:
+            result = automerge.run_auto(run_cmd, root, state, list(settings.get("protected") or []), in_worktree,
+                                        wait_min, _sleeper())
+        finally:
+            runs.save_state(run, state)              # `merged` survives a failed local update (no double merge)
         journal.append(run, dict({"event": "merge_decision", "merged": bool(result["merged"]),
                                   "conditions": {k: v["ok"] for k, v in result["conditions"].items()}},
                                  **({"refusal": result["refusal"]} if result.get("refusal") else {})))
@@ -1119,8 +1186,10 @@ def cmd_sp_merge(args: argparse.Namespace) -> int:
         result["conditions"] = info["conditions"]
         emit(result)
         return 0
-    result = ghflow.merge(run_cmd, state, args.check)
-    runs.save_state(run, state)
+    try:
+        result = ghflow.merge(run_cmd, state, args.check)
+    finally:
+        runs.save_state(run, state)                  # `merged` survives a failed local update (no double merge)
     emit(result)
     return 0
 
@@ -1500,9 +1569,11 @@ def cmd_audit_assemble(args: argparse.Namespace) -> int:
     blocks_: List[Tuple[str, str]] = []
     imports: List[Dict[str, str]] = []
     consumed: List[Path] = []
+    states: List[Dict[str, Any]] = []
     for value in args.set_run:
         run = _run_path(value)
         state = runs.load_state(run)
+        states.append(state)
         if not state.get("section_file"):
             raise Usage("run %s has no rendered section: call 'audit render' first" % value)
         path = repo / runs.RUNS_DIR / state["section_file"]
@@ -1511,11 +1582,21 @@ def cmd_audit_assemble(args: argparse.Namespace) -> int:
         consumed.append(path)
     result = unified.assemble(repo, blocks_, args.date or datetime.now().strftime("%Y-%m-%d"),
                               [n for n in args.profiles.split(";") if n], [n for n in args.lenses.split(";") if n],
-                              args.sampled, imports)
+                              args.sampled, imports, unified.coverage_rows(states, _families(args.families)))
     for path in consumed:
         path.unlink()
     emit(result)
     return 0
+
+
+def _families(value: Optional[str]) -> List[Tuple[str, str]]:
+    """`--families "name: why;name: why"`: the families the domain imposes (issue #1)."""
+    out = []
+    for item in (value or "").split(";"):
+        name, _, why = item.partition(":")
+        if name.strip():
+            out.append((name.strip(), why.strip()))
+    return out
 
 
 def cmd_audit_spec(args: argparse.Namespace) -> int:
@@ -1902,6 +1983,14 @@ def cmd_chain_wait(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_runs_stuck(args: argparse.Namespace) -> int:
+    """Issue #11: the open runs nobody is moving, in the repository and its worktrees."""
+    root = Path(args.root).resolve()
+    found = stuck.scan(Runner(cwd=str(root)), root, args.older_than_min, args.max_age_days)
+    emit({"stuck": found, "count": len(found)})
+    return 0
+
+
 def cmd_chain_exec(args: argparse.Namespace) -> int:
     return chain.exec_card(Path(args.root), args.id)
 
@@ -2052,6 +2141,13 @@ def build_parser() -> argparse.ArgumentParser:
     q = plsub.add_parser("version-guard", help="fails when skills/ changed without a version bump")
     q.add_argument("--root", default=str(HERE.parent.parent))
     q.set_defaults(func=cmd_plugin_version_guard)
+    p = sub.add_parser("runs", help="runs of the repository and its worktrees")
+    rnsub = p.add_subparsers(dest="runs_cmd", required=True)
+    q = rnsub.add_parser("stuck", help="open runs idle for a while: no builder, no verifier, never delivered, PR never opened")
+    q.add_argument("--root", default=".")
+    q.add_argument("--older-than-min", type=float, default=30.0)
+    q.add_argument("--max-age-days", type=float, default=14.0)
+    q.set_defaults(func=cmd_runs_stuck)
     p = sub.add_parser("interp", help="interpreter detection (D5)")
     p.add_argument("--timeout", type=float, default=interp.TIMEOUT)
     p.set_defaults(func=cmd_interp)
@@ -2065,7 +2161,13 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--slot", required=True, help="agent, reviewer:<theme> or validator:<id>")
     q.add_argument("--duration-ms", default=None, help="fills a null duration_ms")
     q.add_argument("--tokens", default=None, help="fills null tokens")
+    q.add_argument("--add", action="store_true",
+                   help="adds to the logged values (an agent relaunched, measured over several calls)")
     q.set_defaults(func=cmd_journal_amend)
+    p = sub.add_parser("quiet", help="runs a command, full output to .harness/runs/quiet-*.log, a bounded summary out")
+    p.add_argument("--root", default=".")
+    p.add_argument("command", nargs=argparse.REMAINDER, help="-- <command> (one argument: a shell string)")
+    p.set_defaults(func=cmd_quiet)
     p = sub.add_parser("begin", help="timestamp before an agent call")
     p.add_argument("--run", required=True)
     p.add_argument("--slot", required=True, help="agent, reviewer:<theme> or validator:<id>")
@@ -2209,6 +2311,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--lenses", required=True, help="l;l")
     q.add_argument("--date", default=None)
     q.add_argument("--sampled", action="store_true")
+    q.add_argument("--families", default=None,
+                   help="families the domain imposes that no lens covers: \"name: why;name: why\" (coverage table)")
     q.set_defaults(func=cmd_audit_assemble)
     q = asub.add_parser("alias-args", help="arguments of an old audit skill -> arguments of /audit (AX-05)")
     q.add_argument("--skill", required=True, choices=sorted(aliases.ALIASES))
@@ -2597,6 +2701,9 @@ def build_parser() -> argparse.ArgumentParser:
                        ("threads", cmd_sp_threads), ("end-round", cmd_sp_end_round)):
         q = psub.add_parser(name)
         q.add_argument("--run", required=True)
+        if name == "diff":
+            q.add_argument("--split", action="store_true",
+                           help="one diff file per changed file under .harness/runs/, an index on stdout")
         q.set_defaults(func=func)
     q = psub.add_parser("pr")
     q.add_argument("--run", required=True)

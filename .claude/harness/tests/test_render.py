@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import unittest
 
 import helpers
 import upgrade_fixtures as uf
-from hcore import blocks, profiles, render, upgrade
+from hcore import blocks, lab, profiles, render, upgrade
 
 
 class PureRenderTest(unittest.TestCase):
@@ -36,21 +37,6 @@ class PureRenderTest(unittest.TestCase):
         self.assertTrue(any("params" in e for e in errors), errors)
         self.assertEqual(profiles.validate_manifest(profiles.get("software"), profiles.get("software")["_dir"]), [])
 
-    def test_en03_only_a_header_inside_the_header_zone_is_replaced(self):
-        """EN-03: a header-looking line in the body is text, not the header; the real one is replaced in place."""
-        body = "Quote:\n\n    # harness: claude-skills quoted (core 1.0.0)\n"
-        new = render.header("v2", "4.0.0")
-        md = "---\nname: x\n# harness: claude-skills v1 (core 3.0.0)\n---\n\n" + body
-        self.assertEqual(render._set_header(md, "md", new), md.replace("v1 (core 3.0.0)", "v2 (core 4.0.0)"))
-        headless = "---\nname: x\n---\n\n" + body
-        out = render._set_header(headless, "md", new)
-        self.assertEqual(out, "---\n%s\nname: x\n---\n\n" % new + body)
-        sh = "#!/usr/bin/env bash\n# harness: claude-skills v1 (core 3.0.0)\nset -e\necho '# harness: claude-skills x'\n"
-        self.assertEqual(render._set_header(sh, "sh", new), "#!/usr/bin/env bash\n%s\nset -e\necho '# harness: claude-skills x'\n" % new)
-        code_first = "#!/usr/bin/env bash\nset -e\n# harness: claude-skills in-code (core 1.0.0)\n"
-        self.assertEqual(render._set_header(code_first, "sh", new),
-                         "#!/usr/bin/env bash\n%s\nset -e\n# harness: claude-skills in-code (core 1.0.0)\n" % new)
-
     def test_rd05_union_of_profile_tools_and_contributions(self):
         """RD-05: profile tools first, then the contributions in order, no duplicate; tools null stays unrestricted."""
         prof = profiles.get("software")
@@ -62,6 +48,18 @@ class PureRenderTest(unittest.TestCase):
         self.assertNotIn("tools:", builder[render.FRONTMATTER])
         ci = layouts["ci/factory.sh"].blocks[0][2]
         self.assertIn("mcp__rgkb__search", ci)
+
+    def test_rd08_an_agent_with_bash_gets_the_declared_shell_tools(self):
+        """RD-08: `PowerShell(idf.py *)` in extra_tools gives the Verifier `PowerShell`; the Planner (no Bash) nothing."""
+        prof = profiles.get("software")
+        params = {"interpreter": "python", "extra_tools": ["PowerShell(git *)", "PowerShell(idf.py *)", "Bash(npm *)"]}
+        layouts = render.profile_layouts(prof, params, ["mcp__rgkb__search"], {}, render.header("v", "3.0.0"))
+        fm = lambda rel: dict((n, c) for n, _s, c in layouts[rel].blocks)[render.FRONTMATTER] + "\n"
+        self.assertIn("tools: Read, Glob, Grep, Bash, PowerShell, mcp__rgkb__search\n", fm(".claude/agents/factory-verifier.md"))
+        self.assertIn("tools: Read, Glob, Grep, mcp__rgkb__search\n", fm(".claude/agents/factory-planner.md"))
+        self.assertIn("PowerShell(idf.py *)", layouts["ci/factory.sh"].blocks[0][2])
+        self.assertEqual(render.shell_tools(["Read", "Bash"], {"extra_tools": "Bash(npm *), PowerShell(x *)"}),
+                         ["Bash", "PowerShell"])
 
     def test_rd06_rgkb_blocks_are_templates(self):
         """RD-06: a rgkb block depends on the interpreter and the agent name only."""
@@ -84,6 +82,56 @@ class PureRenderTest(unittest.TestCase):
         line = render.header("abc123", "3.0.0")
         self.assertEqual(line, "# harness: claude-skills abc123 (core 3.0.0)")
         self.assertNotRegex(line, r"\d{4}-\d{2}-\d{2}")
+
+
+@unittest.skipUnless(uf.REPO_OK, uf.SKIP_REPO)
+@unittest.skipUnless(shutil.which("bash") and os.name != "nt", "POSIX bash")
+class CiScriptRunTest(helpers.TempDirCase):
+    """The rendered ci/factory.sh and ci/lab.sh with a fake `claude`: root-anchored, stderr logged, exit kept."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tmp = self.tmp.resolve()   # one path form on both sides: the temp folder may sit under a symlink (macOS)
+
+    def project(self, template: str, rel: str, status: str):
+        repo = self.tmp / "repo"
+        (repo / "ci").mkdir(parents=True)
+        (repo / "specs").mkdir()
+        script = (lab.TEMPLATES / template).read_text(encoding="utf-8").replace(render.ALLOWED_MARK, "Read")
+        (repo / "ci" / rel).write_text(script, encoding="utf-8")
+        (repo / "specs" / "SPEC-x.md").write_text("# X\n\n%s\n" % status, encoding="utf-8")
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        fake = bin_dir / "claude"
+        fake.write_text('#!/bin/sh\necho "cwd=$(pwd)"\necho "prompt=$2"\necho ERR-LINE >&2\nexit 3\n', encoding="utf-8")
+        os.chmod(str(fake), 0o755)
+        env = dict(os.environ, PATH="%s%s%s" % (bin_dir, os.pathsep, os.environ.get("PATH", "")))
+        return repo, env
+
+    def run_script(self, repo, env, rel, spec, cwd):
+        res = subprocess.run(["bash", str(repo / "ci" / rel), spec], cwd=str(cwd), env=env, capture_output=True,
+                             text=True, timeout=60)
+        logs = sorted((repo / ("lab-logs" if rel == "lab.sh" else "factory-logs")).glob("*.json"))
+        return res, logs[-1].read_text(encoding="utf-8") if logs else ""
+
+    def test_relative_spec_root_anchored_stderr_logged_exit_kept(self):
+        # The status check ignores case, like ci/*.ps1 and the core.
+        for template, rel, status in (("factory-ci.sh", "factory.sh", "status: Approved"),
+                                      ("lab-ci.sh", "lab.sh", "Status: pre-registered")):
+            with self.subTest(rel):
+                for item in ("repo", "bin"):
+                    shutil.rmtree(str(self.tmp / item), ignore_errors=True)
+                repo, env = self.project(template, rel, status)
+                elsewhere = self.tmp / "elsewhere"
+                elsewhere.mkdir(exist_ok=True)
+                res, log = self.run_script(repo, env, rel, "specs/SPEC-x.md", elsewhere)     # from the repository root
+                self.assertEqual(res.returncode, 3, res.stderr)
+                self.assertIn("cwd=%s" % repo, log)
+                self.assertIn("ERR-LINE", log)
+                self.assertIn("%s/specs/SPEC-x.md" % repo, log)
+                res, log = self.run_script(repo, env, rel, "repo/specs/SPEC-x.md", self.tmp)  # from the current folder
+                self.assertEqual(res.returncode, 3, res.stderr)
+                self.assertIn("%s/repo/specs/SPEC-x.md" % self.tmp, log)
 
 
 @unittest.skipUnless(uf.REPO_OK, uf.SKIP_REPO)

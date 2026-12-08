@@ -78,7 +78,7 @@ Lifecycle of a request:
 3. **Builder** (fresh context) implements code + tests and must deliver a green build;
 4. **Verifier** (blank context, adversarial) runs the tests and returns a JSON verdict; on `CHANGES_REQUESTED`, its issues are fed back to the Builder — **3 iterations maximum**, then an explicit failure.
 
-The spec format uses English keywords (`Status:` with `PROPOSED`/`APPROVED`/`BLOCKED`/`DELIVERED`, `Blocking questions:`, `Files scope:`, `Priority:`, `Depends on:`, `Answer:`, `Default:`, `none`, `## Open questions`); the core writes English. The former French forms (`Statut :`, `PROPOSEE`/`APPROUVEE`/`BLOQUEE`/`LIVREE`, `Questions bloquantes :`, `Périmètre fichiers :`, `Priorité :`, `Dépend de :`, `Réponse :`, `Défaut :`, `aucune`, `## Questions ouvertes`) are still accepted when reading (read-only compatibility).
+The spec format uses English keywords (`Status:` with `PROPOSED`/`APPROVED`/`BLOCKED`/`DELIVERED`, `Blocking questions:`, `Files scope:`, `Priority:`, `Depends on:`, `Delivered when:` (the verifier's approval no longer sets `DELIVERED` by itself: the core writes `Verified: <run>` and the user confirms the condition), `Answer:`, `Default:`, `none`, `## Open questions`); the core writes English. The former French forms (`Statut :`, `PROPOSEE`/`APPROUVEE`/`BLOQUEE`/`LIVREE`, `Questions bloquantes :`, `Périmètre fichiers :`, `Priorité :`, `Dépend de :`, `Livrée quand :`, `Vérifiée :`, `Réponse :`, `Défaut :`, `aucune`, `## Questions ouvertes`) are still accepted when reading (read-only compatibility).
 
 In CI: `ci/factory.sh specs/SPEC-x.md` (safe mode `--permission-mode acceptEdits` + tool allowlist) or `--yolo` for `--dangerously-skip-permissions`.
 
@@ -111,7 +111,9 @@ Anti-drift safeguards: scope strictly limited to the diff (no refactoring, no sp
 
 ### `factory-queue`
 
-Lists the specs in `specs/` with their derived status (proposed, blocked, in progress, delivered, merged), their dependencies (`Depends on:`) and their `Priority:`, then, with `run`, runs them one after the other: each eligible spec is handed to a headless child process (`claude -p "/factory-run <spec> --ship <target>"`, fresh context), whose PR is merged before moving on to the next. `run` requires the `auto` policy; a stopped child stops the queue. No other state is needed: everything is deduced from `Status:`, git and `.harness/runs/`.
+Lists the specs in `specs/` with their derived status (proposed, blocked, in progress, verified, delivered, merged), their dependencies (`Depends on:`) and their `Priority:`, then, with `run`, runs them one after the other: each eligible spec is handed to a headless child process (`claude -p "/factory-run <spec> --ship <target>"`, fresh context), whose PR is merged before moving on to the next. `run` requires the `auto` policy; a stopped child stops the queue. No other state is needed: everything is deduced from `Status:`, git and `.harness/runs/`.
+
+`/factory-run` is generated with `disable-model-invocation: true` on purpose: a cycle writes code, so only a person (or a headless child the harness started) launches one; Claude cannot start it through the Skill tool. To chain an approved spec from a conversation, run `/factory-queue run --only "SPEC-x.md"`, which hands it to a child.
 
 ```text
 /factory-queue
@@ -228,7 +230,11 @@ The skill relies on the `_core` core (`hcore/cx.py`) for everything deterministi
 
 The `autonomy` key of `.claude/harness.json` is `gate` (every human decision is asked) or `auto` (default installed by `/software-factory`). The skills' `--autonomy gate|auto` option overrides it for one run, without ever writing the stamp; the effective policy is passed on to chained skills. In `auto`, a type (b) or (c) gate takes its justified default, logged (the justification is in the skill that raises the gate and in `harness.py gate list`); a type (a) gate is evaluated on its stop condition. An `auto` loop asks nothing beyond its stop conditions: `BLOCKED` spec (blocking question with no default), three iterations without approval, agent dead twice, repeated scope drift, destructive operation, secret, failed child, gate with no default.
 
+The optional `budgets` key of `.claude/harness.json` (`{"agent_tokens": 300000, "agent_minutes": 90}` by default, `0` turns a limit off) flags, when it is recorded, a cycle agent that read too much context or ran too long: `factory-run record` returns `budget_warnings` and the orchestrator gives the next round to a fresh agent. Never blocking. The Builder and the Verifier run tests through `harness.py quiet -- "<command>"`: the full output goes to `.harness/runs/quiet-*.log`, the agent reads only the exit code, the failure lines and the tail (every line an agent reads is re-read at each of its later turns).
+
 Each stop writes a `.harness/runs/STOP-<timestamp>.md` file (in English, 40 lines at most: where, why, how to resume, the exact command), a `stop` event in the journal, and exits with code 1; the harness never deletes them. The chains: `/audit` → `/factory-queue run` (the specs written, in the computed priority order), `/factory-run` → `/ship-pr` (delivery commit then PR), and `/ship-pr` merges **without asking** if five conditions are true (no validated finding left, all threads resolved, CI green, target not protected, no conflict), posting the decision as a PR comment; otherwise the PR stays open. `/brainstorm` launches nothing. This repository stays in `gate`: the harness does not modify itself in autonomy.
+
+A run nobody moves is easy to miss: `harness.py runs stuck` lists the open runs of the repository and of its worktrees idle for 30 minutes or more (`--older-than-min`, `--max-age-days`): a cycle waiting for its builder or its verifier, an approved cycle never delivered, a ship-pr run whose PR was never opened or never merged. Every `--run` option takes the journal path or the run id `<skill>-<timestamp>`.
 
 ## Hooks
 

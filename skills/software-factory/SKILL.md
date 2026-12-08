@@ -16,7 +16,7 @@ Arguments (EP-01, `K sf args --arguments-file …`, file written by Write): `--p
 
 The deterministic rules are Python code (standard library, ≥ 3.9) in `${CLAUDE_SKILL_DIR}/../_core/`: CLI `harness.py`, package `hcore/`, profiles `profiles/`. Never reimplement them: call the CLI and follow its JSON output. Rules: **PF** (`profiles.py`), **HJ** (`stamp.py`), **VS** (`version.py`), **CO** (`history.py`), **RD**/**EN** (`render.py`), **UP** (`upgrade.py`), **MI** (`migrate.py`), **CV** (`convert.py`), **SC** (`scout.py`), **AR** (`gates.py`), **EP**, **LP** (`loop.py`), **SF-01** to **SF-04** (`fusion.py`), **ST-01** to **ST-04** (`stack.py`), **FR-01** to **FR-04**, **LR-01** to **LR-09**, **GT-01** to **GT-08**, **MD-01** to **MD-08**, **JR-01**, **JR-02**.
 
-**Interpreter** (rule D5, `hcore/interp.py`): `<PY>` = the first of `python`, `python3`, `py -3` that answers in under 5 s with a version ≥ 3.9, via `t=; command -v timeout >/dev/null && t="timeout 5"; for c in python python3 "py -3"; do $t $c -c "import sys; print(sys.version_info >= (3, 9))" 2>/dev/null | grep -q True && { echo "$c"; break; }; done`. No candidate → stop: the generated factory depends on it. `K` = `<PY> "${CLAUDE_SKILL_DIR}/../_core/harness.py"`.
+**Interpreter** (rule D5, `hcore/interp.py`): `<PY>` = the first of `python`, `python3`, `py -3` that answers in under 5 s with a version ≥ 3.9, via `sh -c 't=; command -v timeout >/dev/null && t="timeout 5"; for c in python python3 "py -3"; do $t $c -c "import sys; print(sys.version_info >= (3, 9))" 2>/dev/null | grep -q True && { echo "$c"; break; }; done'`. No candidate → stop: the generated factory depends on it. `K` = `<PY> "${CLAUDE_SKILL_DIR}/../_core/harness.py"`.
 
 ## Mandatory rules (all phases)
 

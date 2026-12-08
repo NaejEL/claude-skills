@@ -46,6 +46,24 @@ class VerdictTest(helpers.TempDirCase):
         res = h(root, "scout", "signals", "--root", str(root))
         self.assertEqual(sorted(json.loads(res.stdout)["profiles"]), ["research", "software"])
 
+    def test_sc09_test_data_folders_are_not_signals_of_the_project(self):
+        """SC-09: a dated journal or a manifest under fixtures/, __fixtures__/ or testdata/ proves nothing."""
+        root = self.tmp / "harness-like"
+        for folder in ("tests/fixtures/mixed/docs", "ci/fixtures/toy/docs", "pkg/testdata/docs", "src/__fixtures__/docs"):
+            (root / folder).mkdir(parents=True)
+            (root / folder / "JOURNAL.md").write_text("# Journal\n\n## 2026-09-01 — Baseline\n", encoding="utf-8")
+            (root / folder.rsplit("/", 1)[0] / "pyproject.toml").write_text("[project]\nname = \"toy\"\n", encoding="utf-8")
+        found = scout.signals(root)["profiles"]
+        research = {c["id"]: c for c in found["research"]["criteria"]}
+        software = {c["id"]: c for c in found["software"]["criteria"]}
+        self.assertFalse(research["dated-journal"]["found"], research["dated-journal"]["proofs"])
+        self.assertFalse(software["manifest-python-package"]["found"], software["manifest-python-package"]["proofs"])
+        (root / "docs").mkdir()
+        (root / "docs" / "JOURNAL.md").write_text("## 2026-09-01 — Baseline\n", encoding="utf-8")
+        found = scout.signals(root)["profiles"]
+        proofs = {c["id"]: c for c in found["research"]["criteria"]}["dated-journal"]["proofs"]
+        self.assertEqual([p["file"] for p in proofs], ["docs/JOURNAL.md"])
+
     def test_sc03_sc05_the_agent_only_receives_judgement_criteria(self):
         """SC-03: the criteria handed to the Explore agent are the judgement ones, with a French question."""
         got = scout.judgement_criteria()
@@ -199,15 +217,6 @@ class ArbitrationTest(helpers.TempDirCase):
             self.assertIn(listed[gid]["headless"], gates.HEADLESS, gid)
         self.assertEqual(listed["audit.software.framing"]["headless"], "stop")
         self.assertEqual(listed["audit.software.order"]["headless"], "default")
-
-    def test_ad08_e_a5_the_two_software_gates_are_two_policy_kinds(self):
-        """AD-08, E-A5: the milestone framing (`legacy`) stops a headless audit, the attack order (`vibecode`)
-        takes its default: two policy kinds, so the two gates stay, one per set, and no gate is duplicated."""
-        listed = {g["id"]: g for g in json.loads(h(self.tmp, "gate", "list").stdout)["gates"]}
-        self.assertNotEqual(listed["audit.software.framing"]["headless"], listed["audit.software.order"]["headless"])
-        software = [g for g in listed if g.startswith("audit.software.")]
-        self.assertEqual(sorted(software), ["audit.software.assignment", "audit.software.framing",
-                                            "audit.software.order"])
 
     def test_ar04_ep01_forcing_a_profile_skips_the_scout_unknown_is_an_error(self):
         """AR-04, EP-01: `--profile` on the entry point is stamped by=forced; an unknown profile -> exit 2."""

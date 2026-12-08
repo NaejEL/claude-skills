@@ -1,4 +1,4 @@
-# Installation of the harness hooks in .claude/settings.json (HK-02, HK-03, HK-06).
+# Installation of the harness hooks in .claude/settings.json (HK-02, HK-03, HK-06, HK-07).
 #
 # - HK-02: `PreToolUse` Edit|Write|MultiEdit|NotebookEdit -> pre-edit (10 s),
 #   `PreToolUse` Bash|PowerShell -> pre-bash (10 s), `PostToolUse`
@@ -10,15 +10,21 @@
 # - HK-03: the generated command never exits 2 except for a wanted blocking:
 #   a missing script is skipped (Python itself would answer 2) and any other code
 #   (interpreter missing = 127, crash = 1) becomes 0.
+# - HK-07: the command picks the interpreter when it runs, in the D5 order, so it is
+#   the same on every machine of the team (each probe is bounded by `timeout`: the
+#   Microsoft Store stub never answers). An entry written by an earlier version
+#   (the interpreter fixed in the command, the rest as generated) is updated in
+#   place (`updated`); any other difference is still kept.
 
 from __future__ import annotations
 
 import json
 import re
+import shlex
 from pathlib import Path
 from typing import Any, Dict, List
 
-from . import fusion
+from . import fusion, interp
 
 HOOK_MARK = ".claude/harness/hooks/hook.py"
 EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
@@ -28,40 +34,57 @@ SPECS = (("PreToolUse", EDIT_TOOLS, "pre-edit", 10), ("PreToolUse", SHELL_TOOLS,
          ("PostToolUse", POST_TOOLS, "post-edit", 60))
 
 
-FALLBACKS = ("python3", "python", "py -3")     # tried at run time, after the interpreter detected at install time
-LEGACY = re.compile(r'^f="\$CLAUDE_PROJECT_DIR/%s"; \[ -f "\$f" \] \|\| exit 0; .+ "\$f" (?P<name>[a-z-]+); rc=\$\?; '
-                    r'\[ "\$rc" -eq 2 \] && exit 2; exit 0$' % re.escape(HOOK_MARK))
+UPDATED = "updated"
+D5_WORDS = [" ".join(c) for c in interp.CANDIDATES]
+# HK-07: each candidate is one shell word (a path with spaces stays whole); the D5 arguments
+# (`py -3`) are added by name, and the probe enforces the D5 floor like interp.detect.
+_PROGRAMS = [c[0] for c in interp.CANDIDATES]
+_ARGS = "".join('[ "$c" = %s ] && a=%s; ' % (c[0], " ".join(c[1:])) for c in interp.CANDIDATES if len(c) > 1)
+# The probe must PRINT 1: an exit code alone is not enough, the Windows Store stub `python` exits 0
+# without running anything, and the hooks then ran through it doing nothing (the guard silently off).
+_FLOOR_CHECK = "import sys; sys.stdout.write(str(int(sys.version_info >= %r)))" % (tuple(interp.FLOOR),)
+# HK-07: the command generated up to core 4.0.0, the interpreter fixed in it.
+_LEGACY = re.compile(r'^f="\$CLAUDE_PROJECT_DIR/%s"; \[ -f "\$f" \] \|\| exit 0; (?P<py>[^;]+?) "\$f" (?P<name>[a-z-]+); '
+                     r'rc=\$\?; \[ "\$rc" -eq 2 \] && exit 2; exit 0$' % re.escape(HOOK_MARK))
+# The HK-07 command of cores 4.0.1 to 4.0.14, whose probe trusted the exit code alone.
+_LEGACY_EXIT_PROBE = re.compile(
+    r'^f="\$CLAUDE_PROJECT_DIR/%s"; \[ -f "\$f" \] \|\| exit 0; t=; command -v timeout .*'
+    r'-c "import sys; sys\.exit\(sys\.version_info < \(\d+, \d+\)\)" >/dev/null 2>&1 && \{ p=\$c; break; \}; done; '
+    r'\[ -n "\$p" \] \|\| exit 0; "\$p" \$a "\$f" (?P<name>[a-z-]+); rc=\$\?; \[ "\$rc" -eq 2 \] && exit 2; exit 0$'
+    % re.escape(HOOK_MARK))
 
 
-NO_PYTHON = 'echo "harness hook skipped: no working Python interpreter (python3, python, py -3)" >&2'
-LEGACY_CHAIN = re.compile(r'^f="\$CLAUDE_PROJECT_DIR/%s"; \[ -f "\$f" \] \|\| exit 0; if command -v .+; else (?:echo .+; )?exit 0; fi; rc=\$\?; '
-                          r'\[ "\$rc" -eq 2 \] && exit 2; exit 0$' % re.escape(HOOK_MARK))
+def candidates_for(py: str) -> List[str]:
+    """HK-07: the D5 programs; a non-standard interpreter (a venv path, quotes stripped) is tried first."""
+    py = (py or "").strip()
+    if len(py) > 1 and py[0] == py[-1] and py[0] in "\"'":
+        py = py[1:-1]
+    return list(_PROGRAMS) if not py or py in D5_WORDS or py in _PROGRAMS else [py] + _PROGRAMS
 
 
 def command_for(py: str, name: str) -> str:
-    """HK-03: `$CLAUDE_PROJECT_DIR`, the detected interpreter first then python3, python and `py -3` (the
-    first one that is on the PATH and really prints `7` for `-c 'import sys; sys.stdout.write(str(7))'` is used, so a Windows Store stub,
-    which exits 0 without running anything, is skipped; none:
-    one warning line on stderr), never an accidental exit 2."""
-    chain: List[str] = []
-    for candidate in (py.strip(),) + FALLBACKS:
-        if candidate and candidate not in chain:
-            chain.append(candidate)
-    branches = []
-    for candidate in chain:
-        head = re.match(r'"[^"]*"|\'[^\']*\'|\S+', candidate).group(0)
-        branches.append('%s command -v %s >/dev/null 2>&1 && [ "$(%s -c \'import sys; sys.stdout.write(str(7))\' 2>/dev/null)" = 7 ]; then %s "$f" %s' % (
-            "if" if not branches else "elif", head, candidate, candidate, name))
-    return ('f="$CLAUDE_PROJECT_DIR/%s"; [ -f "$f" ] || exit 0; %s; else %s; exit 0; fi; rc=$?; '
-            '[ "$rc" -eq 2 ] && exit 2; exit 0' % (HOOK_MARK, "; ".join(branches), NO_PYTHON))
+    """HK-03, HK-07: `$CLAUDE_PROJECT_DIR`, the first interpreter >= FLOOR that answers, never an accidental exit 2."""
+    words = " ".join(shlex.quote(c) for c in candidates_for(py))
+    return ('f="$CLAUDE_PROJECT_DIR/%s"; [ -f "$f" ] || exit 0; '
+            't=; command -v timeout >/dev/null 2>&1 && t="timeout 3"; p=; for c in %s; do a=; %s'
+            '[ "$($t "$c" $a -c "%s" 2>/dev/null)" = 1 ] && { p=$c; break; }; done; [ -n "$p" ] || exit 0; '
+            '"$p" $a "$f" %s; rc=$?; [ "$rc" -eq 2 ] && exit 2; exit 0'
+            % (HOOK_MARK, words, _ARGS, _FLOOR_CHECK, name))
 
 
-def _is_legacy(command: str, name: str) -> bool:
-    """The command written before the run-time fallback: a single hard-coded interpreter."""
-    found = LEGACY.match(command)
-    if found:
-        return found.group("name") == name
-    return bool(LEGACY_CHAIN.match(command)) and command.rstrip("; ").split("; else exit 0")[0].endswith(" " + name)
+def _legacy_generated(group: Dict[str, Any], wanted: Dict[str, Any], name: str) -> bool:
+    """HK-07: the group is an earlier generated entry, untouched apart from its command: the fixed interpreter
+    of core 4.0.0, or the exit-code-only probe of cores 4.0.1 to 4.0.14."""
+    hooks = group.get("hooks")
+    if set(group) != set(wanted) or group.get("matcher") != wanted["matcher"] or not isinstance(hooks, list) \
+            or len(hooks) != 1 or not isinstance(hooks[0], dict):
+        return False
+    hook, want = hooks[0], wanted["hooks"][0]
+    if set(hook) != set(want) or hook.get("type") != want["type"] or hook.get("timeout") != want["timeout"]:
+        return False
+    command = str(hook.get("command", ""))
+    m = _LEGACY.match(command) or _LEGACY_EXIT_PROBE.match(command)
+    return bool(m) and m.group("name") == name
 
 
 def lint_configured(root: Path) -> bool:
@@ -93,11 +116,10 @@ def _op(event: str, matcher: str, name: str, command: str, timeout: int, outcome
                 if group == wanted:
                     outcome[name] = fusion.IDENTICAL
                     return []
-                old = [h.get("command", "") for h in group.get("hooks", []) if isinstance(h, dict)]
-                if len(old) == 1 and len(group["hooks"]) == 1 and _is_legacy(old[0], name) and {**group, "hooks": [
-                        {**group["hooks"][0], "command": command}]} == wanted:
-                    groups[at] = json.loads(json.dumps(wanted))      # only the old hard-coded interpreter differed
-                    outcome[name] = fusion.MERGED
+                if _legacy_generated(group, wanted, name):
+                    group.clear()
+                    group.update(json.loads(json.dumps(wanted)))
+                    outcome[name] = UPDATED
                     return []
                 outcome[name] = fusion.KEPT
                 return ["hooks.%s[%s]" % (event, name)]

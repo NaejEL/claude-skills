@@ -27,7 +27,7 @@ from .proc import Result
 
 Run = Callable[..., Result]
 MERGED, DELIVERED, IN_PROGRESS, BLOCKED, PROPOSED, READY = (
-    "merged", "delivered", "in progress", "blocked", "proposed", "proposed (answers ready)")
+    "mergée", "livrée", "en cours", "bloquée", "proposée", "proposée (réponses prêtes)")
 STALE_SECONDS = 2 * 3600
 
 

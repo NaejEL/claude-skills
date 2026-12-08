@@ -483,7 +483,8 @@ class VibecodeAuditTest(EngineCase):
 class PlanTest(EngineCase):
     def test_la02_la10_plan_applies_the_ceiling_to_specs_in_milestone_order(self):
         """LA-02, LA-10, TS-05: --max-specs counts specs, in the milestones' order; the excess findings are listed; load per milestone."""
-        items = [legacy_item("HYG-%02d" % i, title="t%d" % i, line=i, category="c%d" % i, size="S") for i in range(1, 5)]
+        items = [legacy_item("HYG-%02d" % i, title="t%d" % i, line=i, category="c%d" % i, size="S", severity="minor")
+                 for i in range(1, 5)]
         state, _ = run_findings(self, "legacy-audit", "--categories hygiene --max-specs 3", {"hygiene": items})
         ids = sorted(audit.consolidate(state)["renamed"].values())
         data = {"findings": {ids[0]: {"milestone": 2}, ids[1]: {"milestone": 1}, ids[2]: {"milestone": 2},
@@ -496,6 +497,17 @@ class PlanTest(EngineCase):
             audit.plan(state, {"findings": {ids[0]: {"milestone": 1}}})
         data["findings"][ids[2]] = {"not_retained": "excluded"}
         self.assertEqual(audit.plan(state, data)["not_retained_cap"], [])
+        # Issue #1: a major finding is never relegated by the ceiling, whatever its milestone.
+        state["findings"][ids[2]]["severity"] = "major"
+        data["findings"][ids[2]] = {"milestone": 2}
+        heavy = audit.plan(state, data)
+        self.assertIn(ids[2], [s["findings"][0] for s in heavy["specs"]])
+        self.assertEqual(heavy["not_retained_cap"], [ids[0]])
+        # The kept specs are not a prefix any more: depends_on points into the kept list.
+        state["findings"][ids[2]]["size"] = "XL"
+        state["cap"] = 1
+        parts = audit.plan(state, data)["specs"]
+        self.assertEqual([(s["part"], s["depends_on"]) for s in parts], [(1, None), (2, 0)])
 
     def test_aa02_plan_caps_the_questions_in_the_arbitrated_order(self):
         """AA-02: --max-questions keeps the first questions of the arbitrated order; corrections get lens specs."""

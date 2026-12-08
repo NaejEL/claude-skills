@@ -4,7 +4,7 @@
 # - FU-01: JSON operations: array union at a path, key added if absent
 #   (never overwritten), tasks deduplicated by label and inputs by id.
 #   JSONC, BOM and CRLF kept; all or nothing (every plan computed before any
-#   write); states créé / fusionné / identique / personnalisé-conservé (an
+#   write); states created / merged / identical / customized-kept (an
 #   existing entry that differs from the wanted one is kept and reported).
 # - FU-02: SF-01 to SF-03 below are expressed on FU-01, output unchanged.
 # - FU-03: generic .gitignore lines (plan_lines).
@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import re
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
@@ -215,11 +216,25 @@ def _read_text(path: Path) -> Optional[str]:
                               "invalid byte at position %d), file left untouched" % (path, exc.start))
 
 
+def keep_mode(src: Path, tmp: Path, text: str = "") -> None:
+    """The replaced file keeps its permissions (an executable script stays executable); a new
+    file starting with a shebang is made executable."""
+    try:
+        if os.path.exists(str(src)):
+            os.chmod(str(tmp), stat.S_IMODE(os.stat(str(src)).st_mode))
+        elif text.startswith("#!"):
+            mode = stat.S_IMODE(os.stat(str(tmp)).st_mode)
+            os.chmod(str(tmp), mode | ((mode & 0o444) >> 2))
+    except OSError:
+        pass
+
+
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".hcore-tmp")
     with open(tmp, "w", encoding="utf-8", newline="") as fh:
         fh.write(text)
+    keep_mode(path, tmp, text)
     os.replace(str(tmp), str(path))
 
 

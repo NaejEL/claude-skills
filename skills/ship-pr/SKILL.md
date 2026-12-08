@@ -17,7 +17,7 @@ Bounds, counters, registry, journal and `gh`/`git` sequences of this skill are P
 **Interpreter** (single rule, reproduced and tested by `hcore/interp.py`): `<PY>` = the first of `python`, `python3`, `py -3`, looked up in the PATH, that answers in under 5 s with a version ≥ 3.9; none → stop and say so. Retain it with this portable Bash loop (the timeout is set only if `timeout` exists; absent, as on macOS, run the loop with the Bash tool's timeout):
 
 ```bash
-t=; command -v timeout >/dev/null && t="timeout 5"; for c in python python3 "py -3"; do $t $c -c "import sys; print(sys.version_info >= (3, 9))" 2>/dev/null | grep -q True && { echo "$c"; break; }; done
+sh -c 't=; command -v timeout >/dev/null && t="timeout 5"; for c in python python3 "py -3"; do $t $c -c "import sys; print(sys.version_info >= (3, 9))" 2>/dev/null | grep -q True && { echo "$c"; break; }; done'
 ```
 
 Below, `H` = `<PY> "${CLAUDE_SKILL_DIR}/../_core/harness.py"`, `K` = `H ship-pr` and `<run>` = the journal path returned by `start`.
@@ -68,7 +68,7 @@ Repeat 3.1 → 3.6 until `end-round` returns an exit (SP-08): **`exhaustion`** (
 
 ### 3.1 Round scope
 
-`K diff --run <run>` (SP-15): round 1, the full PR diff; following rounds, only the diff since the HEAD before the previous round's fix commit (this commit is therefore re-read) plus the hunks of files already flagged. Never a re-review of unchanged files.
+`K diff --run <run>` (SP-15): round 1, the full PR diff; following rounds, only the diff since the HEAD before the previous round's fix commit (this commit is therefore re-read) plus the hunks of files already flagged. Never a re-review of unchanged files. When that diff exceeds 60 KB, `K diff --run <run> --split` writes one diff file per changed file under `.harness/runs/diff-pr<n>-round<r>/` and returns the index (`files[]`: file, diff path, bytes): give each reviewer the index and the per-file diffs to read, never the whole diff in its prompt.
 
 ### 3.2 Parallel reviewers
 
@@ -107,7 +107,7 @@ Pass as `--trailer` the commit attribution line requested by the environment, if
 
 1. `K merge --run <run> --check --conditions` (SP-05, SP-19, SM-05) refuses — and the skill stops there, without a gate — if a theme was not covered. Otherwise it returns the summary (SP-10: raw/confirmed/rejected/deduplicated findings per round, fix commits with their hashes, resolved and still-open threads, unvalidated findings) and the up-to-date merge state: present it. It also returns `conditions` (SM-01: C1 zero validated finding remaining, C2 threads resolved, C3 CI green, C4 target unprotected, C5 no conflict), for information under `gate`. If `conflicting`, report it and offer to resolve before the merge question.
 2. `gate` policy: gate `--id ship-pr.merge`: "Merge PR #<n> into <target>?" — options: **Merge** / **Leave the PR open**. `auto` policy (SM-02, SM-03): no question; `K merge --run <run> --auto` evaluates the five conditions, posts the decision comment on the PR (English, only once), then merges if all are true (in a registered worktree: `--merge` without checkout or pull, SM-06), otherwise leaves the PR open (exit 0) and the report says so; the SP-05 refusal counts as a false condition.
-3. If the user validates: `K merge --run <run>` (SP-19) — explicit merge commit (`gh pr merge --merge --delete-branch`, never `--squash` nor `--rebase`) that deletes the remote branch and the local branch, then `git checkout <target> && git pull`. If a stash was made in Phase 1, remind the user to run `git stash pop` — without doing it on its own.
+3. If the user validates: `K merge --run <run>` (SP-19) — explicit merge commit (`gh pr merge --merge --delete-branch`, never `--squash` nor `--rebase`) that deletes the remote branch and the local branch, then `git checkout <target> && git pull` — or, when <target> is checked out in another worktree, `gh pr merge --merge` without `--delete-branch`, then `git push origin --delete <branch>` (a branch GitHub already deleted counts as deleted; a failed delete is retried by the next call) and only `git fetch origin <target>` (the result's `local` says where to pull). A retry after a failed local update never merges twice. If a stash was made in Phase 1, remind the user to run `git stash pop` — without doing it on its own.
 
 ## Phase 5 — Final report
 

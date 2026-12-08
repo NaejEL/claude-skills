@@ -1,6 +1,6 @@
 ---
 name: factory-queue
-description: The project's spec queue — lists the specs in specs/ with their derived status (proposed, blocked, in progress, delivered, merged), their dependencies and their priority, then, with `run`, builds and delivers each eligible spec one after another in headless child processes (factory-run then ship-pr). Use when the user wants to see where their specs stand, or to run the pending specs (for example those written by /audit) without intervening.
+description: The project's spec queue — lists the specs in specs/ with their derived status (proposed, blocked, in progress, verified, delivered, merged), their dependencies and their priority, then, with `run`, builds and delivers each eligible spec one after another in headless child processes (factory-run then ship-pr). Use when the user wants to see where their specs stand, or to run the pending specs (for example those written by /audit) without intervening.
 user-invocable: true
 argument-hint: "[run] [--only \"a;b\"] [--target <branch>] [--autonomy gate|auto]"
 ---
@@ -15,7 +15,7 @@ Python code (standard library, ≥ 3.9) in `${CLAUDE_SKILL_DIR}/../_core/`: **FQ
 
 ## List (no argument)
 
-`K queue list --root . [--target <branch>]` returns, for each spec in `specs/*.md` of the current tree and of the registry worktrees, in queue order (topological, then `Priority`, then name): `id`, `title`, `status`, `approved`, `depends_on` and `unsatisfied`, `priority`, `worktree`, `last_run`, `interrupted`, plus `errors` (cycle, unknown dependency: the specs concerned are ineligible) and `warnings` (`git fetch` failure: the local reference is used). Statuses: **merged** (`DELIVERED` on `origin/<target>`), **delivered** (`DELIVERED` locally or in a worktree), **in progress** (active run for less than 2 h; beyond that `interrupted`), **blocked** (`BLOCKED` with unanswered questions), **proposed** (or "proposed (answers ready)"). Show a table, the errors and the warnings. `K queue next` returns the next eligible spec.
+`K queue list --root . [--target <branch>]` returns, for each spec in `specs/*.md` of the current tree and of the registry worktrees, in queue order (topological, then `Priority`, then name): `id`, `title`, `status`, `approved`, `depends_on` and `unsatisfied`, `priority`, `worktree`, `last_run`, `interrupted`, plus `errors` (cycle, unknown dependency: the specs concerned are ineligible) and `warnings` (`git fetch` failure: the local reference is used). Statuses: **merged** (`DELIVERED` on `origin/<target>`), **delivered** (`DELIVERED` locally or in a worktree), **in progress** (active run for less than 2 h; beyond that `interrupted`), **verified** (cycle approved, the spec's `Delivered when:` condition not confirmed yet: not eligible; the core writes `Verified: <run>` under `Status:`, so the delivery commit carries it to every clone and worktree), **blocked** (`BLOCKED` with unanswered questions), **proposed** (or "proposed (answers ready)"). Show a table, the errors and the warnings. `K queue next` returns the next eligible spec.
 
 ## Run (`run`)
 
