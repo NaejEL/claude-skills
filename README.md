@@ -124,7 +124,9 @@ Anti-drift safeguards: scope strictly limited to the diff (no refactoring, no sp
 
 ### `factory-queue`
 
-Lists the specs in `specs/` with their derived status (proposed, blocked, in progress, delivered, merged), their dependencies (`Depends on:`) and their `Priority:`, then, with `run`, runs them one after the other: each eligible spec is handed to a headless child process (`claude -p "/factory-run <spec> --ship <target>"`, fresh context), whose PR is merged before moving on to the next. `run` requires the `auto` policy; a stopped child stops the queue. No other state is needed: everything is deduced from `Status:`, git and `.harness/runs/`.
+Lists the specs in `specs/` with their derived status (proposed, blocked, in progress, verified, delivered, merged), their dependencies (`Depends on:`) and their `Priority:`, then, with `run`, runs them one after the other: each eligible spec is handed to a headless child process (`claude -p "/factory-run <spec> --ship <target>"`, fresh context), whose PR is merged before moving on to the next. `run` requires the `auto` policy; a stopped child stops the queue. No other state is needed: everything is deduced from `Status:`, git and `.harness/runs/`.
+
+`/factory-run` is generated with `disable-model-invocation: true` on purpose: a cycle writes code, so only a person (or a headless child the harness started) launches one; Claude cannot start it through the Skill tool. To chain an approved spec from a conversation, run `/factory-queue run --only "SPEC-x.md"`, which hands it to a child.
 
 ```text
 /factory-queue

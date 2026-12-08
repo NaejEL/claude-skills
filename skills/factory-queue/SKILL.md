@@ -1,6 +1,6 @@
 ---
 name: factory-queue
-description: The project's spec queue — lists the specs in specs/ with their derived status (proposed, blocked, in progress, delivered, merged), their dependencies and their priority, then, with `run`, builds and delivers each eligible spec one after another in headless child processes (factory-run then ship-pr). Use when the user wants to see where their specs stand, or to run the pending specs (for example those written by /audit) without intervening.
+description: The project's spec queue — lists the specs in specs/ with their derived status (proposed, blocked, in progress, verified, delivered, merged), their dependencies and their priority, then, with `run`, builds and delivers each eligible spec one after another in headless child processes (factory-run then ship-pr). Use when the user wants to see where their specs stand, or to run the pending specs (for example those written by /audit) without intervening.
 user-invocable: true
 argument-hint: "[run] [--only \"a;b\"] [--target <branch>] [--autonomy gate|auto]"
 ---
