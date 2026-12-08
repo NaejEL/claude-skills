@@ -66,4 +66,4 @@ Delivery (gate `factory-run.ship`, unless `--no-ship`): `H factory-run deliver -
 ## House rules (claude-skills repo)
 
 - This repo is the harness itself: it never ships itself autonomously. Always as `--no-ship`: never `factory-run deliver`, commit, push or `ship-pr`. The final report says "review the diff, then commit it yourself".
-- Never run `install_skills.sh` or `install_skills.ps1`.
+- Never write into the real `~/.claude/` (no `claude plugin install`, `marketplace add` or links there).

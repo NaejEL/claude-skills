@@ -27,8 +27,8 @@ from .proc import Result
 
 Run = Callable[..., Result]
 MERGED, DELIVERED, IN_PROGRESS, BLOCKED, PROPOSED, READY = (
-    "mergée", "livrée", "en cours", "bloquée", "proposée", "proposée (réponses prêtes)")
-VERIFIED = "vérifiée (livraison à confirmer)"     # cycle approved, `Delivered when:` not confirmed yet
+    "merged", "delivered", "in progress", "blocked", "proposed", "proposed (answers ready)")
+VERIFIED = "verified (delivery to confirm)"     # cycle approved, `Delivered when:` not confirmed yet
 STALE_SECONDS = 2 * 3600
 
 

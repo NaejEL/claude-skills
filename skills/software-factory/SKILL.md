@@ -22,8 +22,8 @@ The deterministic rules are Python code (standard library, ≥ 3.9) in `${CLAUDE
 
 - **No placeholder**: every generated file is complete and operational (no TODO, no pseudo-code, no invented command). Every command written in a prompt or script comes from detection, never from a guess.
 - **Merge, never overwrite**: `.claude/settings.json`, `.vscode/tasks.json` and `.gitignore` are created or merged by the core (additive union, never hand-edited). An existing unreadable file makes the command fail without modifying anything.
-- **Generated files** (SF-04): write each content as is with the Write tool under `.harness/runs/`, then `K sf install --dest <path> --source <this file>`; never through stdin or the shell (the content carries `$ARGUMENTS`, backticks, apostrophes). The core creates, recognizes the identical, or returns `personnalisé-conservé` (to be reported); it deletes the transit file as soon as it reads it.
-- **Idempotence**: relaunching destroys nothing. An added profile writes only its files, its orchestrator block and the union of its entries (EP-05); another profile's files are returned `identique` or `personnalisé-conservé`.
+- **Generated files** (SF-04): write each content as is with the Write tool under `.harness/runs/`, then `K sf install --dest <path> --source <this file>`; never through stdin or the shell (the content carries `$ARGUMENTS`, backticks, apostrophes). The core creates, recognizes the identical, or returns `customized-kept` (to be reported); it deletes the transit file as soon as it reads it.
+- **Idempotence**: relaunching destroys nothing. An added profile writes only its files, its orchestrator block and the union of its entries (EP-05); another profile's files are returned `identical` or `customized-kept`.
 
 ## Phase 1 — Profiles (SC, AR, EP-02, EP-03)
 
@@ -67,7 +67,7 @@ Gate `software-factory.code-index` **only once** whatever the number of profiles
 
 **Autonomy and hooks** (AP-05, HK-06): `K stamp autonomy --root . [--autonomy gate|auto]` writes `"autonomy": "auto"` if the key is absent (or the given value) and never replaces an existing value; the retained value appears in the report. Hooks are installed by `K hooks install --root . --py "<PY>" [--lint-file .harness/runs/lint.json]` (additive merge of `.claude/settings.json`, JSONC kept; `--lint-file` = Write list `[{"glob", "argv" with `{file}`, "timeout_s"}]` of only the lint commands actually configured, in check mode); `--upgrade` regenerates them. State in the report that hooks only take effect in the next session (or after review in `/hooks`).
 
-**Last**, once generation succeeded: `K stamp add --root . --profiles "<p;p>" --by scout|forced|inferred|fallback` (HJ-05; never a removal). Report: stack, interpreter, profiles and `by`, state of each file (created / merged / identical / personnalisé-conservé) `.claude/harness/` included, models, usage (`/factory-run "need"`; CI `ci/factory.sh specs/SPEC-x.md`) and, if `$ARGUMENTS` contained a need, `/factory-run "<the need>"`.
+**Last**, once generation succeeded: `K stamp add --root . --profiles "<p;p>" --by scout|forced|inferred|fallback` (HJ-05; never a removal). Report: stack, interpreter, profiles and `by`, state of each file (created / merged / identical / customized-kept) `.claude/harness/` included, models, usage (`/factory-run "need"`; CI `ci/factory.sh specs/SPEC-x.md`) and, if `$ARGUMENTS` contained a need, `/factory-run "<the need>"`.
 
 ## Defaults under the `auto` policy (AP-09)
 

@@ -88,7 +88,7 @@ def run(ctx):
     hooks2 = ctx.json(ctx.k("hooks", "install", "--root", ".", "--py", ctx.interp), "second hooks install")
     status = ctx.git("status", "--porcelain")
     ctx.check(8, second.get("changes") == [] and check_core.returncode == 0
-              and all(v not in ("créé", "fusionné") for v in hooks2.get("entries", {}).values())
+              and all(v not in ("created", "merged") for v in hooks2.get("entries", {}).values())
               and status.strip() == "",
               "changes=%s core_check=%s hooks=%s status=%r" % (len(second.get("changes", [])), check_core.returncode,
                                                                hooks2, status.strip()))
