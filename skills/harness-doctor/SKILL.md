@@ -1,6 +1,6 @@
 ---
 name: harness-doctor
-description: Diagnoses a project's harness installation (software factory, lab, knowledge base) — installed version against that of the claude-skills repository, diverging blocks, missing files, missing rgkb hooks, missing models.json, unauthenticated gh, new profiles — and proposes `--upgrade`; with `--scan <root>`, one line per equipped project (version, lag, last cycle). Use when the user asks about the state of their harness, an update, or an inventory of their equipped projects.
+description: Diagnoses a project's harness installation (software factory, lab, knowledge base) — installed version against that of the claude-skills repository, diverging blocks, missing files, missing rgkb hooks, a lab-models.json to migrate, unauthenticated gh, new profiles — and proposes `--upgrade`; with `--scan <root>`, one line per equipped project (version, lag, last cycle). Use when the user asks about the state of their harness, an update, or an inventory of their equipped projects.
 user-invocable: true
 argument-hint: "[--scan <root>] [--depth N] [--autonomy gate|auto]"
 ---
