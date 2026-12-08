@@ -34,7 +34,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from . import findings, history, registry as registry_mod, shippr, version
+from . import findings, history, registry as registry_mod, shippr, version, worktrees
 from .proc import Result
 
 HTTP_422 = re.compile(r"\bHTTP 422\b")   # gh message: "... (HTTP 422)"
@@ -325,8 +325,31 @@ def merge(run: Run, state: Dict[str, Any], check_only: bool) -> Dict[str, Any]:
         result = shippr.summary(state)
         result["pr_state"] = pr_state(run, state["pr"])
         return result
-    _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge", "--delete-branch"]), "gh pr merge")
+    if not state.get("merged"):                      # a retry after a failed local update never merges twice
+        _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge", "--delete-branch"]), "gh pr merge")
+        state["merged"] = True
+    result = {"merged": True, "pr": state["pr"], "target": state["target"]}
+    holder = target_held_elsewhere(run, state["target"])
+    if holder:                                       # git refuses to check out a branch used by another worktree
+        _must(run(["git", "fetch", "origin", state["target"]]), "git fetch")
+        result["local"] = "%s is checked out in %s: fetched only, pull it there" % (state["target"], holder)
+        return result
     _must(run(["git", "checkout", state["target"]]), "git checkout")
     _must(run(["git", "pull"]), "git pull")
-    state["merged"] = True
-    return {"merged": True, "pr": state["pr"], "target": state["target"]}
+    return result
+
+
+def target_held_elsewhere(run: Run, target: str) -> Optional[str]:
+    """The worktree, other than this one, where `target` is checked out (None when free or unknown)."""
+    top = run(["git", "rev-parse", "--show-toplevel"])
+    if not top.ok or not top.out.strip():
+        return None
+    try:
+        items = worktrees.listed(run)
+    except worktrees.WorktreeError:
+        return None
+    here = worktrees._norm(top.out.strip())
+    for item in items:
+        if item["branch"] == target and item["path"] and worktrees._norm(item["path"]) != here:
+            return item["path"]
+    return None
