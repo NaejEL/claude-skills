@@ -92,6 +92,10 @@ class TableTest(helpers.TempDirCase):
         self.assertIsNotNone(guard.analyze("tee \\\\\nbash <<'EOF'\n%sEOF\n" % body, deletable=check))
         self.assertIsNotNone(guard.analyze("git commit -F - \\\\\nsh <<'EOF'\n%sEOF\n" % body, deletable=check))
         self.assertIsNone(guard.analyze("echo C:\\\\\ncat <<'EOF'\n%sEOF\n" % body, deletable=check))
+        # a newline inside quotes does not end the line: the owner is the command that opened the quote
+        self.assertIsNotNone(guard.analyze("bash -s 'x\ntee \\' <<'EOF'\n%sEOF\n" % body, deletable=check))
+        self.assertIsNotNone(guard.analyze('sh -s "x\ntee y" <<\'EOF\'\n%sEOF\n' % body, deletable=check))
+        self.assertIsNone(guard.analyze("echo 'a\nb'\ncat <<'EOF'\n%sEOF\n" % body, deletable=check))
         self.assertIsNone(guard.analyze("echo $((1<<2))\ngit status\n", deletable=check))
         self.assertIsNotNone(guard.analyze("echo $((1<<2))\ngit push -f\n", deletable=check))
 

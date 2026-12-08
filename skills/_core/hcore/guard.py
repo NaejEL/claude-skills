@@ -171,18 +171,11 @@ def _owns_data(line: str, opener: str) -> bool:
     return False
 
 
-def _logical_line(out: List[str]) -> str:
-    """The current logical line of `out`: a continuation (a `\\`+newline element, odd backslash)
-    joins physical lines; an escaped backslash (`\\\\` element) followed by a newline ends one."""
-    parts: List[str] = []
-    for piece in reversed(out):
-        if piece == "\\\n":
-            continue
-        if "\n" in piece:
-            parts.append(piece.rsplit("\n", 1)[-1])
-            break
-        parts.append(piece)
-    return "".join(reversed(parts))
+def _logical_line(out: List[str], start: int) -> str:
+    """The current logical line: `out` from the last newline seen outside quotes (`start`), without
+    its continuations (a `\\`+newline element, odd backslash). A newline inside quotes or after an
+    escaped backslash (`\\\\` element) is not a continuation and is kept as is."""
+    return "".join(piece for piece in out[start:] if piece != "\\\n")
 
 
 def strip_heredocs(text: str):
@@ -194,6 +187,7 @@ def strip_heredocs(text: str):
     pending: List[tuple] = []
     quote: Optional[str] = None
     hashed = False
+    start = 0      # index in `out` just after the last newline outside quotes
     i = 0
     while i < len(text):
         ch = text[i]
@@ -225,9 +219,10 @@ def strip_heredocs(text: str):
                 continue
             out.append(ch)
         elif ch == "\n" and pending:
-            line = _logical_line(out)
+            line = _logical_line(out, start)
             data = len(pending) == 1 and pending[0][2] and _owns_data(line, pending[0][3])
             out.append("\n")
+            start = len(out)
             hashed = False
             i += 1
             for word, dash, _plain, _text in pending:
@@ -249,6 +244,8 @@ def strip_heredocs(text: str):
             elif ch == "\n":
                 hashed = False
             out.append(ch)
+            if ch == "\n":
+                start = len(out)
         i += 1
     return "".join(out), bodies
 
