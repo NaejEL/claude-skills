@@ -30,7 +30,7 @@ from hcore import CORE_VERSION  # noqa: E402
 from hcore import (aliases, audit, autoupgrade, automerge, batch, blocks, bs, budgets, chain, counters, cx,  # noqa: E402
                    doctor, factory, findings, fusion, gates, ghflow, history, hooks_install, interp, journal, lab,
                    labrun, loop, models, plugin, prioritize, profiles, quiet, registry, runs, scan, scope, scout, shippr, specfile,
-                   stack, stamp, stops, tshirt, unified, upgrade, verdicts, version, worktrees)
+                   stack, stamp, stops, stuck, tshirt, unified, upgrade, verdicts, version, worktrees)
 from hcore import proc  # noqa: E402
 from hcore import queue as queue_mod  # noqa: E402
 from hcore.proc import Runner  # noqa: E402
@@ -97,10 +97,21 @@ def _count_arg(name: str, value: Optional[str], warnings: List[str]) -> Optional
 
 
 def _run_path(value: str) -> Path:
-    path = Path(value)
-    if not runs.state_path(path).exists():
-        raise Usage("unknown run: %s" % value)
-    return path
+    """The journal of a run, from its path (`.jsonl` or `.state.json`) or its id `<skill>-<timestamp>`
+    (looked up in the current folder, then in .harness/runs/)."""
+    given = Path(value.strip())
+    name = given.name
+    for suffix in (".state.json", ".jsonl"):
+        if name.endswith(suffix):
+            name = name[: -len(suffix)]
+            break
+    folders = [given.parent] if str(given.parent) not in ("", ".") else [Path("."), Path(runs.RUNS_DIR)]
+    for folder in folders:
+        path = folder / (name + ".jsonl")
+        if runs.state_path(path).exists():
+            return path
+    raise Usage("unknown run: %s (pass its journal .harness/runs/<skill>-<timestamp>.jsonl or its id "
+                "<skill>-<timestamp>; `runs stuck` lists the open runs)" % value)
 
 
 def _measure(state: Dict[str, Any], args: argparse.Namespace, slot: str) -> Dict[str, Any]:
@@ -804,6 +815,11 @@ def cmd_fr_start(args: argparse.Namespace) -> int:
         result["need"] = rest
     if resolved["warnings"]:
         result["model_warnings"] = resolved["warnings"]
+    if choice.get("spec") and choice["mode"] != "stop":
+        shared = _scope_overlaps(root, run, choice["spec"])
+        if shared:
+            result["scope_overlaps"] = shared       # issue #10: another active cycle touches the same files
+            journal.append(run, {"event": "scope_overlap", "with": [o["spec"] for o in shared]})
     if choice["mode"] == "stop":
         # BQ-07: a blocked spec with open questions, or a delivered one, stops here.
         if choice["stop"] == "blocked":
@@ -816,6 +832,19 @@ def cmd_fr_start(args: argparse.Namespace) -> int:
                "command": "(nothing to run: the spec is delivered)"}, run)
     emit(result)
     return 0
+
+
+def _scope_overlaps(root: Path, run: Path, spec: str) -> List[Dict[str, Any]]:
+    """The other active cycles whose `Files scope` meets this spec's (never blocking)."""
+    try:
+        mine = specfile.parse((Path(root) / spec).read_text(encoding="utf-8"))["perimeter"]
+        if not mine:
+            return []
+        found = stuck.overlaps(Runner(cwd=str(root)), Path(root), spec, mine)
+    except (OSError, ValueError):
+        return []
+    here = runs.state_path(run).resolve()
+    return [o for o in found if runs.state_path(Path(o["run"])).resolve() != here]
 
 
 def _profile_extra(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -1124,8 +1153,11 @@ def cmd_sp_merge(args: argparse.Namespace) -> int:
         settings = _ship_settings(root)
         in_worktree = worktrees.entry_of(run_cmd, root, root) is not None
         wait_min = float(settings.get("ci_wait_min", automerge.DEFAULT_CI_WAIT_MIN))
-        result = automerge.run_auto(run_cmd, root, state, list(settings.get("protected") or []), in_worktree,
-                                    wait_min, _sleeper())
+        try:
+            result = automerge.run_auto(run_cmd, root, state, list(settings.get("protected") or []), in_worktree,
+                                        wait_min, _sleeper())
+        finally:
+            runs.save_state(run, state)              # `merged` survives a failed local update (no double merge)
         journal.append(run, dict({"event": "merge_decision", "merged": bool(result["merged"]),
                                   "conditions": {k: v["ok"] for k, v in result["conditions"].items()}},
                                  **({"refusal": result["refusal"]} if result.get("refusal") else {})))
@@ -1141,8 +1173,10 @@ def cmd_sp_merge(args: argparse.Namespace) -> int:
         result["conditions"] = info["conditions"]
         emit(result)
         return 0
-    result = ghflow.merge(run_cmd, state, args.check)
-    runs.save_state(run, state)
+    try:
+        result = ghflow.merge(run_cmd, state, args.check)
+    finally:
+        runs.save_state(run, state)                  # `merged` survives a failed local update (no double merge)
     emit(result)
     return 0
 
@@ -1919,6 +1953,14 @@ def cmd_chain_wait(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_runs_stuck(args: argparse.Namespace) -> int:
+    """Issue #11: the open runs nobody is moving, in the repository and its worktrees."""
+    root = Path(args.root).resolve()
+    found = stuck.scan(Runner(cwd=str(root)), root, args.older_than_min, args.max_age_days)
+    emit({"stuck": found, "count": len(found)})
+    return 0
+
+
 def cmd_chain_exec(args: argparse.Namespace) -> int:
     return chain.exec_card(Path(args.root), args.id)
 
@@ -2065,6 +2107,13 @@ def build_parser() -> argparse.ArgumentParser:
     q = plsub.add_parser("version-guard", help="fails when skills/ changed without a version bump")
     q.add_argument("--root", default=str(HERE.parent.parent))
     q.set_defaults(func=cmd_plugin_version_guard)
+    p = sub.add_parser("runs", help="runs of the repository and its worktrees")
+    rnsub = p.add_subparsers(dest="runs_cmd", required=True)
+    q = rnsub.add_parser("stuck", help="open runs idle for a while: no builder, no verifier, never delivered, PR never opened")
+    q.add_argument("--root", default=".")
+    q.add_argument("--older-than-min", type=float, default=30.0)
+    q.add_argument("--max-age-days", type=float, default=14.0)
+    q.set_defaults(func=cmd_runs_stuck)
     p = sub.add_parser("interp", help="interpreter detection (D5)")
     p.add_argument("--timeout", type=float, default=interp.TIMEOUT)
     p.set_defaults(func=cmd_interp)

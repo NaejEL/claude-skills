@@ -33,7 +33,8 @@ _CORE_SKILLS = ("software-factory", "ship-pr", "code-index", "ai-lab-audit", "le
 SKILLS = _CORE_SKILLS + tuple(n for n in profiles.journal_names() if n not in _CORE_SKILLS)
 NAME_RE = re.compile(r"^(%s)-[0-9]{8}-[0-9]{6}\.jsonl$" % "|".join(re.escape(s) for s in SKILLS))
 # AP-06, SX-05, CH-06, SM-03, HR-01, BQ-05: Phase 4 and 5 events.
-EVENTS = ("gate", "alias", "upgrade", "doctor", "autonomy", "stop", "chain", "merge_decision", "drift", "blocked")
+EVENTS = ("gate", "alias", "upgrade", "doctor", "autonomy", "stop", "chain", "merge_decision", "drift", "blocked",
+          "scope_overlap")
 
 
 def _text(obj: Dict[str, Any], key: str) -> bool:
@@ -57,6 +58,9 @@ def _validate_phase4(obj: Dict[str, Any]) -> List[str]:
     if kind == "drift":
         ok = _text(obj, "path") and isinstance(obj.get("count"), int)
         return [] if ok else ["drift event: path (string) and count (integer) are required"]
+    if kind == "scope_overlap":
+        ok = isinstance(obj.get("with"), list) and all(isinstance(x, str) for x in obj["with"])
+        return [] if ok else ["scope_overlap event: with (list of spec paths) is required"]
     ok = isinstance(obj.get("questions"), list)
     return [] if ok else ["blocked event: questions (list) is required"]
 UPGRADE_KINDS = ("header", "block", "merge", "copy", "create", "convert", "migrate", "stamp", "local")
