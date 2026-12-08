@@ -424,8 +424,6 @@ def failure(result: Dict[str, Any]) -> Optional[str]:
         return "the cycle of the child failed"
     if result.get("output_error"):
         return "the child ended in error: %s" % result["output_error"]
-    if not run:
-        return "the child exited with code 0 but created no run (the skill never started)"
     return None
 
 

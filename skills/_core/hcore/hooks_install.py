@@ -43,6 +43,7 @@ _ARGS = "".join('[ "$c" = %s ] && a=%s; ' % (c[0], " ".join(c[1:])) for c in int
 # The probe must PRINT 1: an exit code alone is not enough, the Windows Store stub `python` exits 0
 # without running anything, and the hooks then ran through it doing nothing (the guard silently off).
 _FLOOR_CHECK = "import sys; sys.stdout.write(str(int(sys.version_info >= %r)))" % (tuple(interp.FLOOR),)
+NO_PYTHON = 'echo "harness hook skipped: no working Python interpreter" >&2'
 # HK-07: the command generated up to core 4.0.0, the interpreter fixed in it.
 _LEGACY = re.compile(r'^f="\$CLAUDE_PROJECT_DIR/%s"; \[ -f "\$f" \] \|\| exit 0; (?P<py>[^;]+?) "\$f" (?P<name>[a-z-]+); '
                      r'rc=\$\?; \[ "\$rc" -eq 2 \] && exit 2; exit 0$' % re.escape(HOOK_MARK))
@@ -67,9 +68,9 @@ def command_for(py: str, name: str) -> str:
     words = " ".join(shlex.quote(c) for c in candidates_for(py))
     return ('f="$CLAUDE_PROJECT_DIR/%s"; [ -f "$f" ] || exit 0; '
             't=; command -v timeout >/dev/null 2>&1 && t="timeout 3"; p=; for c in %s; do a=; %s'
-            '[ "$($t "$c" $a -c "%s" 2>/dev/null)" = 1 ] && { p=$c; break; }; done; [ -n "$p" ] || exit 0; '
+            '[ "$($t "$c" $a -c "%s" 2>/dev/null)" = 1 ] && { p=$c; break; }; done; [ -n "$p" ] || { %s; exit 0; }; '
             '"$p" $a "$f" %s; rc=$?; [ "$rc" -eq 2 ] && exit 2; exit 0'
-            % (HOOK_MARK, words, _ARGS, _FLOOR_CHECK, name))
+            % (HOOK_MARK, words, _ARGS, _FLOOR_CHECK, NO_PYTHON, name))
 
 
 def _legacy_generated(group: Dict[str, Any], wanted: Dict[str, Any], name: str) -> bool:

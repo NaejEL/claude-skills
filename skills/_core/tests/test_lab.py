@@ -167,13 +167,16 @@ class CiScriptTest(helpers.TempDirCase):
     def test_al07_only_the_exact_first_status_line_counts(self):
         """AL-07: `Statut : PRE-ENREGISTRE` elsewhere in the file, or a longer status line, does not pass."""
         for text in ("Statut : PROPOSE\nnote: Statut : PRE-ENREGISTRE\n", "Statut : PRE-ENREGISTRE ET PLUS\n",
-                     "Status: PROPOSED\nStatus: PRE-REGISTERED\n", "Statut : PROPOSE\n  Statut : PRE-ENREGISTRE\n"):
+                     "Status: PROPOSED\nStatus: PRE-REGISTERED\n", "Statut : PROPOSE\n  Statut : PRE-ENREGISTRE\n",
+                     "# EXP\nno status line at all\n"):
             proc, log = self.run_script(["experiments/EXP-1.md"], text)
             self.assertEqual(proc.returncode, 1, text)
             self.assertFalse(log.exists(), text)
-        for text in ("# EXP\n  Status: PRE-REGISTERED  \r\n", "Statut : PRE-ENREGISTRE\n"):
+        for text in ("# EXP\n  Status: PRE-REGISTERED  \r\n", "Statut : PRE-ENREGISTRE\n", "status:pre-registered\n"):
             proc, _log = self.run_script(["experiments/EXP-1.md"], text)
             self.assertEqual(proc.returncode, 7, text)
+            (self.tmp / "experiments" / "EXP-1.md").write_text(text, encoding="utf-8")
+            self.assertEqual(labrun.entry("experiments/EXP-1.md", self.tmp)["mode"], "build", text)   # what the cycle reads
 
     def test_al07_call_max_turns_allow_list_and_exit_code(self):
         """AL-07: --max-turns 150, allow list with the interpreter, lab-logs/, exit code propagated."""
