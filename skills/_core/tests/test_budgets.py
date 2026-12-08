@@ -51,6 +51,13 @@ class AnnouncedTestsTest(helpers.TempDirCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(json.loads(res.stdout)["missing_tests"], ["test_imaginary"])
 
+    def test_a_bold_label_is_read_like_a_plain_one(self):
+        """`**Tests added:** a, b` and `**Tests added**: a` give the bare names."""
+        from hcore import factory
+        self.assertEqual(factory.tests_announced("**Tests added:** test_a, test_b"), ["test_a", "test_b"])
+        self.assertEqual(factory.tests_announced("- **Tests added**: `test_c`"), ["test_c"])
+        self.assertEqual(factory.tests_announced("Tests added: test_d"), ["test_d"])
+
 
 if __name__ == "__main__":
     unittest.main()

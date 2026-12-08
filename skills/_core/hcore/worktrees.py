@@ -162,7 +162,16 @@ def index_knowledge(run: Run, path: Path) -> str:
     if not tool.is_file():
         return "skipped: no .claude/rgkb/rgkb.py"
     res = run([sys.executable, "-B", str(tool), "index"])
-    return "indexed" if res.ok else "not indexed: %s" % ((res.err or res.out).strip().splitlines() or ["?"])[-1][:200]
+    if not res.ok:
+        return "not indexed: %s" % ((res.err or res.out).strip().splitlines() or ["?"])[-1][:200]
+    wt = str(path)
+    if run(["git", "-C", wt, "status", "--porcelain", "--", ".knowledge"]).out.strip():
+        # .knowledge/ is versioned: a committed index behind the code would leave the new worktree dirty,
+        # and a dirty start refuses the delivery. The committed index is kept, the tree stays clean.
+        run(["git", "-C", wt, "checkout", "--", ".knowledge"])
+        run(["git", "-C", wt, "clean", "-fdq", "--", ".knowledge"])
+        return "restored: the committed .knowledge/ is behind the code (reindex and commit it on the target)"
+    return "indexed"
 
 
 def transfer_spec(run: Run, main: Path, wt: Path, spec: str, target: str,

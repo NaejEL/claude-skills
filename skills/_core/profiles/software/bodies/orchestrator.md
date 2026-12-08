@@ -51,6 +51,6 @@ Record the Builder with its report (`--output`): when the result carries `missin
 
 ## 5. Final report
 
-Modified files (`git status`), test result, verdict, number of iterations, journal path, next action. On `success` the spec is set to `DELIVERED` by the core, unless it declares `Delivered when: <condition>` (a device acceptance, a manual check): the result then carries `delivery_condition`; tell the user, and set `DELIVERED` only once they confirm it holds (`spec_status_command`).
+Modified files (`git status`), test result, verdict, number of iterations, journal path, next action. On `success` the spec is set to `DELIVERED` by the core, unless it declares `Delivered when: <condition>` (a device acceptance, a manual check): the core writes `Verified: <run>` in the spec header (the queue never reruns it) and the result carries `delivery_condition`; tell the user, and set `DELIVERED` only once they confirm it holds (`spec_status_command`).
 
 Delivery (gate `factory-run.ship`, unless `--no-ship`): `H factory-run deliver --run <run> [--trailer "<attribution line>"]` creates the `factory/<slug>` branch if needed, commits `feat(factory): <title>` (never a push) and returns `ship_args`; without `--deliver-only`, invoke `ship-pr <ship_args>` through the Skill tool; condition false → nothing is committed, the reason is journaled, suggest `/ship-pr <cible>`. Outside delivery, do not commit in the user's place.

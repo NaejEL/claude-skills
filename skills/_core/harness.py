@@ -222,7 +222,7 @@ def cmd_journal_amend(args: argparse.Namespace) -> int:
 
 def cmd_quiet(args: argparse.Namespace) -> int:
     """Issue #12: a command's full output to a log, a bounded summary to the agent; its exit code is kept."""
-    command = [c for c in args.command if c != "--"] if args.command and args.command[0] == "--" else args.command
+    command = args.command[1:] if args.command and args.command[0] == "--" else args.command
     if not command:
         raise Usage("quiet expects a command: harness.py quiet -- <command>")
     result = quiet.run(Path(args.root), command)
@@ -877,6 +877,9 @@ def cmd_fr_record(args: argparse.Namespace) -> int:
         try:
             condition = specfile.parse(path.read_text(encoding="utf-8-sig"))["delivered_when"]
             if condition:
+                # Versioned marker: the delivery commit carries it, so a worktree, a batch slot or another
+                # clone sees the spec verified, never eligible again.
+                specfile.set_header(path, "verified", Path(run).stem)
                 decision["delivery_condition"] = condition
                 decision["spec_status_command"] = "H spec set-status %s DELIVERED" % state["spec"]
                 extra["delivery_condition"] = condition

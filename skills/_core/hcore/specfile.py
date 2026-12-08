@@ -40,7 +40,8 @@ HEADER_KEYS = {"blocking": ("Blocking questions", "Questions bloquantes"),
                "scope": ("Files scope", "Périmètre fichiers"),
                "depends": ("Depends on", "Dépend de"),
                "priority": ("Priority", "Priorité"),
-               "delivered_when": ("Delivered when", "Livrée quand")}
+               "delivered_when": ("Delivered when", "Livrée quand"),
+               "verified": ("Verified", "Vérifiée")}
 
 
 def _spelling(word: str) -> str:
@@ -143,6 +144,7 @@ def parse(text: str) -> Dict[str, Any]:
     depends = [d.strip() for d in header.get("depends", "").split(",") if d.strip()]
     condition = header.get("delivered_when", "").strip()
     delivered_when = None if not condition or condition.lower() in NONE_WORDS else condition
+    verified = header.get("verified", "").strip() or None
     priority: Optional[int] = None
     if "priority" in header:
         try:
@@ -163,7 +165,7 @@ def parse(text: str) -> Dict[str, Any]:
     word = status_word(status or "")
     return {"status": status, "word": word.upper(), "role": role_of(word), "blocking": blocking,
             "unanswered": unanswered, "perimeter": perimeter, "depends_on": depends, "priority": priority,
-            "delivered_when": delivered_when,
+            "delivered_when": delivered_when, "verified": verified,
             "questions": questions, "errors": errors, "status_index": index, "lang": lang}
 
 
@@ -287,6 +289,32 @@ def apply_defaults(path: Path) -> Dict[str, Any]:
     if edits:
         path.write_bytes(eol.join(lines).encode("utf-8"))
     return {"applied": applied, "missing_default": missing}
+
+
+def set_header(path: Path, key: str, value: str) -> None:
+    """Writes the header line `key` (a HEADER_KEYS name) right under `Status:`, in the spec's language;
+    an existing line of that key gets the new value. Versioned, so every clone and worktree reads it."""
+    path = Path(path)
+    raw = path.read_bytes().decode("utf-8")
+    eol = "\r\n" if "\r\n" in raw else "\n"
+    lines = raw.split(eol)
+    parsed = parse(raw)
+    index = parsed["status_index"]
+    if index is None:
+        raise SpecError("the `Status:` line is missing")
+    lang = parsed["lang"]
+    spelled = HEADER_KEYS[key][1 if lang == FR else 0]
+    line = "%s%s %s" % (spelled, " :" if lang == FR else ":", value)
+    end = index + 1
+    while end < len(lines) and HEADER_LINE.match(lines[end]):
+        m = HEADER_LINE.match(lines[end])
+        if _HEADER_ALIAS[re.sub(r"[ \t]+", " ", m.group("key")).lower()] == key:
+            lines[end] = line
+            break
+        end += 1
+    else:
+        lines.insert(end, line)
+    path.write_bytes(eol.join(lines).encode("utf-8"))
 
 
 def word_for(path: Path, role: str) -> str:

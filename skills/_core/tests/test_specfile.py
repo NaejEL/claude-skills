@@ -5,6 +5,7 @@
 
 import json
 import unittest
+from pathlib import Path
 
 import helpers
 import phase4
@@ -169,8 +170,25 @@ class FileTest(helpers.TempDirCase):
         self.assertEqual(d["action"], "success")
         self.assertEqual(d["delivery_condition"], "the device acceptance folder exists")
         self.assertIn("set-status", d["spec_status_command"])
-        self.assertEqual(specfile.parse((self.tmp / rel).read_text(encoding="utf-8"))["role"], "ready")
+        parsed = specfile.parse((self.tmp / rel).read_text(encoding="utf-8"))
+        self.assertEqual(parsed["role"], "ready")
+        self.assertEqual(parsed["verified"], Path(run).stem)        # versioned marker, read by every clone
+        self.assertEqual(parsed["delivered_when"], "the device acceptance folder exists")
         self.assertIsNone(specfile.parse("Status: APPROVED\nDelivered when: none\n")["delivered_when"])
+
+    def test_set_header_inserts_under_status_or_replaces_in_the_spec_language(self):
+        """The `Verified:` marker goes under the status header block, `Vérifiée :` on a French spec, once."""
+        path = self.tmp / "SPEC-v.md"
+        path.write_bytes(b"# T\r\nStatus: APPROVED\r\nDelivered when: x\r\n\r\nBody\r\n")
+        specfile.set_header(path, "verified", "run-1")
+        specfile.set_header(path, "verified", "run-2")
+        self.assertEqual(path.read_bytes(),
+                         b"# T\r\nStatus: APPROVED\r\nDelivered when: x\r\nVerified: run-2\r\n\r\nBody\r\n")
+        fr = self.tmp / "SPEC-f.md"
+        fr.write_text("Statut : APPROUVEE\nLivrée quand : y\n", encoding="utf-8")
+        specfile.set_header(fr, "verified", "run-3")
+        self.assertEqual(specfile.parse(fr.read_text(encoding="utf-8"))["verified"], "run-3")
+        self.assertIn("Vérifiée : run-3", fr.read_text(encoding="utf-8"))
 
     def test_bq05_bq06_settle_under_auto(self):
         """BQ-05, BQ-06, CA-11: a blocking question stops (spec BLOQUEE, event, STOP); otherwise the defaults are applied."""

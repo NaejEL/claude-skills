@@ -98,7 +98,7 @@ def scan(run: Run, root: Path, target: str, fetch: bool = True, now: Optional[fl
                       "approved": parsed["role"] == "ready", "depends_on": parsed["depends_on"],
                       "priority": parsed["priority"], "unanswered": parsed["unanswered"],
                       "worktree": worktree, "errors": list(parsed["errors"]),
-                      "delivered_when": parsed["delivered_when"]}
+                      "delivered_when": parsed["delivered_when"], "verified": parsed["verified"]}
 
     folder = root / "specs"
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
@@ -122,7 +122,8 @@ def scan(run: Run, root: Path, target: str, fetch: bool = True, now: Optional[fl
             row["status"] = DELIVERED
         elif run_info and run_info["active"]:
             row["status"] = IN_PROGRESS
-        elif row["delivered_when"] and row["role"] == "ready" and run_info and run_info["status"] == "success":
+        elif row["delivered_when"] and row["role"] == "ready" and (
+                row["verified"] or (run_info and run_info["status"] == "success")):
             row["status"] = VERIFIED
         elif row["interrupted"]:
             row["status"] = IN_PROGRESS

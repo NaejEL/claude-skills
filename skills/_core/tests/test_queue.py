@@ -76,6 +76,16 @@ class ListTest(helpers.TempDirCase):
         self.assertEqual(rows["SPEC-device.md"]["status"], queue_mod.VERIFIED)
         self.assertFalse(queue_mod.eligible(rows["SPEC-device.md"]))
 
+    def test_fq02_a_verified_marker_in_the_spec_needs_no_local_run(self):
+        """Issue #10: a spec delivered by a worktree or another clone carries `Verified:`: never eligible again."""
+        work, _ = phase4.project(self.tmp, {
+            "SPEC-device.md": phase4.spec_text("APPROVED", "Device", header=[
+                "Delivered when: the device acceptance passed", "Verified: factory-run-20261208-000000"]),
+        })
+        rows = {r["file"]: r for r in queue_mod.scan(Runner(cwd=str(work)), work, "main")["specs"]}
+        self.assertEqual(rows["SPEC-device.md"]["status"], queue_mod.VERIFIED)
+        self.assertFalse(queue_mod.eligible(rows["SPEC-device.md"]))
+
     def test_fq05_topological_then_priority_then_name(self):
         """FQ-05, FQ-06: dependencies first, ties by Priorité ascending (absent last) then name."""
         work, _ = phase4.project(self.tmp, specs())

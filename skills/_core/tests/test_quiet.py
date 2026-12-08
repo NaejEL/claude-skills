@@ -28,6 +28,13 @@ class QuietTest(helpers.TempDirCase):
         self.assertEqual(json.loads(res.stdout)["failures"], [])
         self.assertEqual(helpers.harness(["quiet"], self.tmp).returncode, 2)
 
+    def test_only_the_leading_separator_is_dropped(self):
+        """`quiet -- cmd -- x`: the command's own `--` reaches it."""
+        res = helpers.harness(["quiet", "--", sys.executable, "-c", "import sys; print(sys.argv[1:])", "--", "x"],
+                              self.tmp)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("['--', 'x']", json.loads(res.stdout)["tail"][-1])
+
 
 if __name__ == "__main__":
     unittest.main()

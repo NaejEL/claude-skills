@@ -144,7 +144,7 @@ def record(state: Dict[str, Any], agent: str, output: Optional[str], dead: bool)
     }, log
 
 
-_TESTS_ADDED = re.compile(r"^[ \t>*_-]*Tests added[ \t]*:[ \t]*(?P<names>.*?)[ \t]*$", re.I | re.M)
+_TESTS_ADDED = re.compile(r"^[ \t>*_-]*Tests added[ \t*]*:[ \t*]*(?P<names>.*?)[ \t*]*$", re.I | re.M)
 
 
 def tests_announced(report: Optional[str]) -> List[str]:
