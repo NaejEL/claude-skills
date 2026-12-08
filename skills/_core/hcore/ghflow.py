@@ -39,6 +39,7 @@ from .proc import Result
 
 HTTP_422 = re.compile(r"\bHTTP 422\b")   # gh message: "... (HTTP 422)"
 DIFF_TOO_LARGE = re.compile(r"\bHTTP 406\b|too_large|exceeded the maximum number of lines")   # SP-20
+REMOTE_REF_GONE = re.compile(r"remote ref does not exist")   # git push --delete of a branch GitHub already deleted
 CORE_COPY = ".claude/harness"
 
 Run = Callable[..., Result]
@@ -327,15 +328,18 @@ def merge(run: Run, state: Dict[str, Any], check_only: bool) -> Dict[str, Any]:
         return result
     holder = target_held_elsewhere(run, state["target"])
     if not state.get("merged"):                      # a retry after a failed local update never merges twice
-        if holder:                                   # --delete-branch would switch to the target, held elsewhere (SM-06)
-            _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge"]), "gh pr merge")
-            state["merged"] = True
-            _must(run(["git", "push", "origin", "--delete", state["branch"]]), "git push origin --delete")
-        else:
-            _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge", "--delete-branch"]), "gh pr merge")
-            state["merged"] = True
+        # --delete-branch would switch this tree to the target, held elsewhere (SM-06): delete the remote apart
+        _must(run(["gh", "pr", "merge", str(state["pr"]), "--merge"] + ([] if holder else ["--delete-branch"])),
+              "gh pr merge")
+        state["merged"] = True
+        state["branch_deleted"] = not holder
     result = {"merged": True, "pr": state["pr"], "target": state["target"]}
     if holder:                                       # git refuses to check out a branch used by another worktree
+        if not state.get("branch_deleted"):          # retried until done; already gone (auto-delete) counts as done
+            res = run(["git", "push", "origin", "--delete", state["branch"]])
+            if not res.ok and not REMOTE_REF_GONE.search(res.err + res.out):
+                _must(res, "git push origin --delete")
+            state["branch_deleted"] = True
         _must(run(["git", "fetch", "origin", state["target"]]), "git fetch")
         result["local"] = "%s is checked out in %s: fetched only, pull it there" % (state["target"], holder)
         return result
