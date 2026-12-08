@@ -296,9 +296,11 @@ def set_header(path: Path, key: str, value: str) -> None:
     an existing line of that key gets the new value. Versioned, so every clone and worktree reads it."""
     path = Path(path)
     raw = path.read_bytes().decode("utf-8")
-    eol = "\r\n" if "\r\n" in raw else "\n"
-    lines = raw.split(eol)
-    parsed = parse(raw)
+    bom = "\ufeff" if raw.startswith("\ufeff") else ""
+    text = raw[len(bom):]
+    eol = "\r\n" if "\r\n" in text else "\n"
+    lines = _lines(text)                # the same cut as parse: its line numbers apply, mixed endings included
+    parsed = parse(text)
     index = parsed["status_index"]
     if index is None:
         raise SpecError("the `Status:` line is missing")
@@ -314,7 +316,7 @@ def set_header(path: Path, key: str, value: str) -> None:
         end += 1
     else:
         lines.insert(end, line)
-    path.write_bytes(eol.join(lines).encode("utf-8"))
+    path.write_bytes((bom + eol.join(lines)).encode("utf-8"))
 
 
 def word_for(path: Path, role: str) -> str:

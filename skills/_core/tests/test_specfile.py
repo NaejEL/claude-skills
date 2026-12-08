@@ -190,6 +190,17 @@ class FileTest(helpers.TempDirCase):
         self.assertEqual(specfile.parse(fr.read_text(encoding="utf-8"))["verified"], "run-3")
         self.assertIn("Vérifiée : run-3", fr.read_text(encoding="utf-8"))
 
+    def test_set_header_with_mixed_endings_or_a_bom_stays_in_the_header(self):
+        """The line numbers of parse apply (mixed endings); a BOM before `Status:` is kept, not an error."""
+        mixed = self.tmp / "SPEC-m.md"
+        mixed.write_bytes(b"# T\r\nintro\nmore\r\nStatus: APPROVED\r\nDelivered when: x\r\n\r\nbody\r\n")
+        specfile.set_header(mixed, "verified", "run-4")
+        self.assertEqual(specfile.parse(mixed.read_bytes().decode("utf-8"))["verified"], "run-4")
+        bom = self.tmp / "SPEC-b.md"
+        bom.write_bytes(b"\xef\xbb\xbfStatus: APPROVED\nDelivered when: x\n")
+        specfile.set_header(bom, "verified", "run-5")
+        self.assertEqual(bom.read_bytes(), b"\xef\xbb\xbfStatus: APPROVED\nDelivered when: x\nVerified: run-5\n")
+
     def test_bq05_bq06_settle_under_auto(self):
         """BQ-05, BQ-06, CA-11: a blocking question stops (spec BLOQUEE, event, STOP); otherwise the defaults are applied."""
         phase4.stamp(self.tmp, autonomy="auto")

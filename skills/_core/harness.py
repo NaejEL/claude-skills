@@ -879,10 +879,10 @@ def cmd_fr_record(args: argparse.Namespace) -> int:
             if condition:
                 # Versioned marker: the delivery commit carries it, so a worktree, a batch slot or another
                 # clone sees the spec verified, never eligible again.
-                specfile.set_header(path, "verified", Path(run).stem)
                 decision["delivery_condition"] = condition
                 decision["spec_status_command"] = "H spec set-status %s DELIVERED" % state["spec"]
                 extra["delivery_condition"] = condition
+                specfile.set_header(path, "verified", Path(run).stem)
             else:
                 done = specfile.set_role(path, "delivered")
                 extra["spec_status"] = done["to"]
