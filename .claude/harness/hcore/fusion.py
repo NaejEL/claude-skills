@@ -137,6 +137,7 @@ LEGACY_TASK_LABELS = {
     "Index: réindexer": "Index: reindex", "Index: état": "Index: status", "Index: chercher": "Index: search",
     "Index: diagnostic": "Index: diagnostics", "Index: hooks git": "Index: git hooks",
     "Lab: nouvelle expérience (session)": "Lab: new experiment (session)", "Lab: tests unitaires": "Lab: unit tests",
+    "Factory: nouvelle spec (session)": "Factory: new spec (session)",
 }
 
 

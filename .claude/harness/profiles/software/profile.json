@@ -165,7 +165,7 @@
         "problemMatcher": []
       },
       {
-        "label": "Factory: nouvelle spec (session)",
+        "label": "Factory: new spec (session)",
         "type": "shell",
         "command": "echo 'Open Claude Code and type: /factory-run \"<your need>\"'",
         "problemMatcher": []

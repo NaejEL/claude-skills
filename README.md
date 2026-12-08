@@ -34,7 +34,7 @@ Get-ChildItem "$HOME\.claude\skills" -Force | Where-Object { $_.LinkType } | For
 
 ```bash
 # Linux / macOS
-clone=<clone>
+clone=<clone>; clone=${clone%/}   # a trailing slash would make the pattern below miss every link
 find ~/.claude/skills -maxdepth 1 -type l | while read -r l; do
   case "$(readlink "$l")" in "$clone"/skills/*) rm "$l" ;; esac
 done

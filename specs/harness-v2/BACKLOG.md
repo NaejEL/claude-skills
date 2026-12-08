@@ -24,20 +24,20 @@ Ordre repris de l'annexe de `specs/SPEC-noyau-core-journal.md`, qui fait foi.
 
 | # | Incrément | Statut | Dépend de |
 |---|---|---|---|
-| 0 | Noyau `_core` en Python, journal de cycle, rebranchement de software-factory / factory-run et de ship-pr | **ÉCHEC du cycle** (2026-10-16, 3 itérations, CHANGES_REQUESTED, 2 défauts majeurs restants, voir §7). Arbitrage humain requis : `specs/SPEC-noyau-core-journal.md` | — |
-| 1 | Régénération de l'usine de ce dépôt (factory-run, agents, `ci/factory.*`) | à faire | 0 |
-| 2 | Rebranchement de code-index, avec le correctif `rgkb init` qui écrase `config.json` (D8 de la Phase 0) | à faire | 0 |
-| 3 | Rebranchement d'ai-lab et d'ai-lab-audit (modèles par le noyau) | à faire | 0 |
-| 4 | Rebranchement de legacy-audit, vibecode-audit et brainstorm | à faire | 0 |
-| 5 | Analyse des journaux sur au moins 10 cycles réels | à faire | 0, plus 10 cycles |
-| 6 | Versioning / upgrade / doctor du noyau distribué | à faire | 0, 2 |
+| 0 | Noyau `_core` en Python, journal de cycle, rebranchement de software-factory / factory-run et de ship-pr | **Delivered in Phase 1** (lots L1 to L3, §8), after the failed cycle of 2026-10-16 (§7) | — |
+| 1 | Régénération de l'usine de ce dépôt (factory-run, agents, `ci/factory.*`) | **Delivered** (lot L4); refreshed to core 4.1.3 by PR #20 | 0 |
+| 2 | Rebranchement de code-index, avec le correctif `rgkb init` qui écrase `config.json` (D8 de la Phase 0) | **Delivered** (lot L8, D8 fixed) | 0 |
+| 3 | Rebranchement d'ai-lab et d'ai-lab-audit (modèles par le noyau) | **Delivered** (lots L9 to L12) | 0 |
+| 4 | Rebranchement de legacy-audit, vibecode-audit et brainstorm | **Delivered** (lots L10 to L13), then merged into `/audit` (Phase 2) | 0 |
+| 5 | Analyse des journaux sur au moins 10 cycles réels | **to do**: the only increment left; it also measures the effect of the budgets and `quiet` (PR #18) | 0, plus 10 cycles |
+| 6 | Versioning / upgrade / doctor du noyau distribué | **Delivered in Phase 3** (§9) | 0, 2 |
 | 7 | Politique d'autonomie | **livré en Phase 4** (gel levé par l'utilisateur, lot L12) : `specs/SPEC-phase4-5-autonomie-hooks.md` | 5 |
 | 8 | Hooks Claude Code | **livré en Phase 5** (gel levé) : `specs/SPEC-phase4-5-autonomie-hooks.md` | 5, 7 |
 | 9 | Profils | **livré en Phase 2** (gel levé par l'utilisateur) : `specs/SPEC-phase2-profils-audit.md` | 5 |
 | 10 | Scout | **livré en Phase 2** (gel levé) | 9 |
 | 11 | `/audit` unifié | **livré en Phase 2** (gel levé) | 3, 4, 5, 9 |
 | 12 | File et worktrees | **livré en Phase 4** (gel levé) : `specs/SPEC-phase4-5-autonomie-hooks.md` | 5, 7 |
-| 13 | Étude du packaging en plugin | à faire, document seul | 6 |
+| 13 | Étude du packaging en plugin | **Delivered**: study (Phase 7), then plugin `harness` M1 to M3 (§12) and M4, plugin-only install (PR #5, 3.0.4) | 6 |
 
 ## 3. Questions ouvertes
 
@@ -45,17 +45,17 @@ Ordre repris de l'annexe de `specs/SPEC-noyau-core-journal.md`, qui fait foi.
 |---|---|---|
 | Q-partage | Forme du partage de code entre skills globaux | **tranchée le 2026-10-16** : mixte. ship-pr via `${CLAUDE_SKILL_DIR}/../_core` (à confirmer par la recette R1), factory-run généré via une copie dans `.claude/harness/` (D1 de la spec 0) |
 | Q-registre | Format JSONL du registre | **tranchée le 2026-10-16** : clés anglaises `file`/`line`/`title`/`verdict`, dédoublonnage sur fichier + titre normalisé, fichier dans `.harness/runs/` non versionné (D2 de la spec 0) |
-| Q2 | Modèle par rôle : le paramètre `model` de l'outil Agent seul, ou aussi `model:` en frontmatter ? Contredit `ai-lab:135` (D1). | ouverte |
+| Q2 | Modèle par rôle : le paramètre `model` de l'outil Agent seul, ou aussi `model:` en frontmatter ? Contredit `ai-lab:135` (D1). | **settled in Phase 1** (decision X1 of `specs/SPEC-phase1-rebranchement.md`) |
 | Q3 | Sort de `/lab-run` : alias, orchestrateur distinct, ou orchestrateur générique ? | **tranchée en Phase 2** : seconde instance du gabarit commun, profil `research` imposé (LP-06) |
 | Q4 | Enchaînements malgré `disable-model-invocation` (D3) | **tranchée** : processus enfant headless `claude -p` lancé par le noyau (CH-01), `disable-model-invocation` conservé sur factory-run ; recette R12 à faire |
 | Q5 | Gate de pré-enregistrement du labo : reste-t-elle (a) ? | **tranchée** : reste (a), `stop_when` = le protocole déclare des questions bloquantes sans réponse ; défaut approuver |
 | Q6 | Premier `--upgrade` d'un projet sans blocs (D5) | **tranchée** (Phase 3, CV) : conversion automatique si le fichier est `pristine` ou `suffix` par rapport à sa base git, sinon gate `upgrade.convert` (défaut : conserver) ; `--convert` pour forcer |
 | Q8 | Registre versionné ou local : ce dépôt ignore déjà `AUDIT-*.md` | fusionnée dans Q-registre |
-| Q9 | Schéma de finding unique, avec `occurrences[]` | ouverte, incréments 1 et 4 |
+| Q9 | Schéma de finding unique, avec `occurrences[]` | **settled in Phase 1** (FD-01, lot L5) |
 | Q10 | Format des profils : JSON, car la stdlib n'a pas de YAML | **tranchée en Phase 2** : `profile.json` plus fragments Markdown (PF-01) |
-| Q11 | Corriger D8, C1, C2, C3 à part ? | ouverte, D8 = incrément 3 |
+| Q11 | Corriger D8, C1, C2, C3 à part ? | **settled**: fixed inside their lots (D8 in L8, C2 in L9, C3 in L2) |
 | Q13 | Emplacement des tests | **tranchée** : tests unitaires dans `skills/_core/tests/`, fixtures dans `tests/fixtures/` ; Phase 6 : scénarios de bout en bout dans `ci/scenarios/`, leurs projets jouets et sorties d'agents figées dans `ci/fixtures/` (voir §11) |
-| Q14 | ship-pr et brainstorm consomment le noyau sans devenir des profils | ouverte |
+| Q14 | ship-pr et brainstorm consomment le noyau sans devenir des profils | **settled**: both use the core (`shippr`, `ghflow`, `bs`) and are not profiles |
 
 Autres décisions de la spec 0 (2026-10-16) : interpréteur détecté à l'exécution avec délai d'expiration ; `models.json` et blocs délimités sous forme de modules seuls, non branchés ; usine du dépôt inchangée ; bornes invalides = erreur explicite ; cible −⅓ ferme, quitte à sortir aussi les séquences `gh`/`git` de ship-pr.
 
@@ -318,7 +318,7 @@ Spec : `specs/SPEC-phase1-fin-L8-L14.md` (APPROUVEE), qui renvoie aux sections �
 - **À noter** : un cycle `/brainstorm` ne crée un dossier `.harness/runs/` que s'il atteint sa gate finale. Un test de l'usine du dépôt (`test_repo_factory`, UF-01) compare les blocs `harness.model` des agents au `.claude/models.json` local de l'utilisateur (non versionné) : il échoue tant que les agents n'ont pas été régénérés avec ces modèles.
 - **Recettes restantes (utilisateur)** : R4 (`/code-index` deux fois sur une fixture personnalisée), R5 (`/ai-lab` sur un `lab-models.json`), R6 (chaque audit sur fixture), R7 (`/brainstorm` interactif).
 
-- Mineur (relecture L8-L14, 2026-10-31) : `lab-ci.sh` cherche `Statut : PRE-ENREGISTRE` par grep sur n'importe quelle ligne, alors que `labrun.entry` exige la ligne exacte. **Fixed (plugin 3.0.4)**: both scripts compare the first status line, whole and stripped, with the lines `labrun.entry` accepts.
+- Mineur (relecture L8-L14, 2026-10-31) : `lab-ci.sh` cherche `Statut : PRE-ENREGISTRE` par grep sur n'importe quelle ligne, alors que `labrun.entry` exige la ligne exacte. **Fixed (plugin 3.0.4)**: both scripts and `labrun.entry` compare the first status line only, case and the spaces around the colon ignored (catch-up with main, PR #5).
 - Mineur (relecture Phase 2, 2026-11-01) : `SPEC-vib-*` non produit (E-A2, SO-02/AD-08/AD-10) ; `allowed_writes` de vibecode-audit n'inclut pas `SPEC-vib-*`. **Fixed (plugin 3.0.4)**: the vibecode lens set declares `spec_prefix: vib`, `audit.py` reads it from the set (`allowed_writes` and `write_spec` follow); the /audit skill writes them only when `legacy` is active too; E-A2 in `expected-gaps.json` updated.
 - Mineur (relecture Phase 2) : l'ordre des sections de `AUDIT.md` diffère de SO-01 (blocs conservés à l'intérieur de chaque jeu ; tri par `audit.PROFILES`, pas par ordre du tampon). **Fixed (plugin 3.0.4)**: `unified.assemble` sorts kept blocks by the position of their profile in the stamp.
 - Mineur (relecture Phase 2) : cadrage en deux gates au lieu d'une seule (AD-08/E-A5). **Skipped on purpose (plugin 3.0.4)**: the two gates answer different policy kinds (`audit.software.framing` = milestones, headless `stop`; `audit.software.order` = attack order, headless `default`); they are asked in one call (4 questions at most). A test pins the distinction.
@@ -356,12 +356,12 @@ Spec : `specs/SPEC-phase1-fin-L8-L14.md` (APPROUVEE), qui renvoie aux sections �
 
 ### M4 and BACKLOG parts A-C: remaining minors (2026-11-06)
 
-- Fixed by hand after part C: the hook wrapper's interpreter check is now `[ "$(X -c 'import sys; sys.stdout.write(str(7))')" = 7 ]`; the Windows Store `python`/`python3` stub exits 0 without running anything and passed the former `-c ""` check, which silently disabled the safety net when the first candidate was missing. `hooks install` also recognises the 3.0.3 wrapper form as legacy.
+- Fixed by hand after part C, then carried over to main's HK-07 command in the catch-up (PR #5): the probe must print `1` (`sys.stdout.write(str(int(sys.version_info >= (3, 9))))`), an exit code alone is not trusted; the Windows Store `python`/`python3` stub exits 0 without running anything and passed the former `-c ""` check, which silently disabled the safety net when the first candidate was missing. `hooks install` also recognises the 3.0.3 wrapper form as legacy.
 - Guard, out of scope by design: `echo '...' | sh`, `cat <<'EOF' | eval`, a heredoc written to a script then run (`cat <<'EOF' >x.sh; bash x.sh`), Python heredoc bodies (`os.system(...)` inside `py - <<'EOF'`), writes such as `tee ../../etc/x`.
 - Guard, accepted false positives of the strict whitelist: `command cat <<'EOF'`, `git -C x commit -F - <<'EOF'`, `cat -- <<'EOF'`, `cat <<'EOF' # comment`, any unquoted `cat <<EOF` whose body mentions a delete command.
 - Audit: only `audit start` closes its run as `failed`; `audit auditor` / `audit validator` keep it open because the same run is retried (decision of part B).
-- Remaining French: the `Factory: nouvelle spec (session)` task label (software `profile.json`, `ci/fixtures/expected/install-fresh/tasks.json`); the state-word comment of `fusion.py:7`.
-- README migration (Linux): the `case` pattern `"$clone"/skills/*` does not match when `<clone>` is written with a trailing slash.
+- Remaining French: the `Factory: nouvelle spec (session)` task label and the state-word comment of `fusion.py:7`. **Fixed (plugin 3.0.5)**: `Factory: new spec (session)`, the French label kept as the same task (`fusion.LEGACY_TASK_LABELS`).
+- README migration (Linux): the `case` pattern `"$clone"/skills/*` does not match when `<clone>` is written with a trailing slash. **Fixed (plugin 3.0.5)**: the trailing slash is stripped; the bash snippet was run once in a temporary HOME (only the link into the clone removed, a `skills-x` sibling, a foreign link and a real folder kept).
 - `migrate` (part A item 6) needed no change: it already skips the write when the content is identical (covered by `test_upgrade.py`).
 
 ## 9. Phase 3 — état (2026-11-01)
@@ -414,3 +414,11 @@ Points d'attention pour la suite :
 
 - Guard regression of part A (plugin 3.0.4): in an unquoted heredoc (`<<EOF`, `<<-EOF`) the body is data except its `$( )` and backtick substitutions, which are analysed as commands; a quoted delimiter keeps the whole body as data; a heredoc fed to a shell is still fully analysed. **Fixed.**
 - Guard bypasses of parts A and B (plugin 3.0.4): a heredoc body is data only for a quoted plain delimiter (`<<'WORD'`), no unquoted `#` before the `<<`, and an owner that just reads it (`cat`, `tee <file>`, `py`/`python`/`python3`, `git commit -F -`) with no pipe on the line; every other body (unquoted or odd delimiters, shells with options or glued `<<`, `source /dev/stdin`) is analysed as commands, line by line when it does not parse. Here-strings fed to a shell or `source` are analysed. The hook wrapper skips an interpreter whose `-c ""` fails (Windows Store stub) and warns on stderr when none runs. **Fixed.**
+
+## 13. State on 2026-12-08
+
+- The ROADMAP phases 0 to 7 and M4 are delivered: plugin 3.0.5, core 4.1.4 after this update. Only increment 5 (analysis of at least 10 real cycles) is left to build.
+- Merged since 2026-11-06: #15 and #16 (chains: spec root, wrapper errors, abandoned cycles), #17 (run tooling: `runs stuck`, run ids, scope overlaps, idempotent merge), #18 (`Delivered when:` and `verified` status, agent budgets, `quiet`, `diff --split`, ROADMAP ticking), #19 (audit coverage table, protected ceiling), #5 (M4 plus guard hardening, caught up with main), #20 (this repository's factory refreshed to core 4.1.3, live hooks on the stub-proof probe).
+- Open issues: #21 (scope marker per worktree invisible from the main tree), #22 (rules as a `PreToolUse` hook on `Agent`, spec first), #23 (permissions declared for a cycle's subagents).
+- Never run for real: `ci/test-harness.ps1` since the catch-up (no `pwsh` on the Linux machine), the real plugin install (`claude plugin marketplace add` / `install`), `ci/test-harness --live`, and the recipes R12 to R16 (Phase 3) and R12 to R18 (Phases 4-5): nested `claude -p`, hooks under Windows, real `/factory-queue run` and `/factory-batch` on a throwaway repository.
+- Minors: the coverage table of `AUDIT.md` describes the current run only, not the set blocks kept from an earlier audit (rejected as out of scope by the review of #19).
