@@ -161,7 +161,11 @@ def coverage_rows(states: Sequence[Dict[str, Any]], domain: Sequence[Tuple[str, 
     software = False
     for state in states:
         software = software or state.get("audit_skill") in ("legacy-audit", "vibecode-audit")
-        confirmed = {row["unit"]: row["confirmed"] for row in audit.counters(state)}
+        confirmed: Dict[str, int] = {}      # the parts of a split count: counters() leaves them out
+        for fid, f in state.get("findings", {}).items():
+            if f["status"] == findings.CONFIRMED:
+                lens = state.get("origin", {}).get(fid)
+                confirmed[lens] = confirmed.get(lens, 0) + 1
         for name, slot in state.get("auditors", {}).items():
             if slot["status"] == "failed":
                 result = t["failed"]

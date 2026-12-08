@@ -42,6 +42,12 @@ class CoverageTest(helpers.TempDirCase):
         self.assertIn("| Fiscal receipts | - | not audited: imposed by the domain (a cash register) |", text)
         self.assertLess(text.index("## Coverage"), text.index("## Next"))
 
+    def test_the_parts_of_a_split_count_as_confirmed(self):
+        vib = state("vibecode-audit", {"acces": {"status": "ok", "raw": 1, "failures": 0}}, ["acces", "acces"])
+        for f in vib["findings"].values():
+            f["split_from"] = "F-orig"
+        self.assertEqual(unified.coverage_rows([vib])[0][2], "audited: 2 confirmed")
+
     def test_a_research_only_audit_lists_no_software_family(self):
         lab = state("ai-lab-audit", {"fuites": {"status": "ok", "raw": 0, "failures": 0}}, [])
         self.assertEqual([r[0] for r in unified.coverage_rows([lab])], ["fuites"])

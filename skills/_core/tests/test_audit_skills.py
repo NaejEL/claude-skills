@@ -503,6 +503,11 @@ class PlanTest(EngineCase):
         heavy = audit.plan(state, data)
         self.assertIn(ids[2], [s["findings"][0] for s in heavy["specs"]])
         self.assertEqual(heavy["not_retained_cap"], [ids[0]])
+        # The kept specs are not a prefix any more: depends_on points into the kept list.
+        state["findings"][ids[2]]["size"] = "XL"
+        state["cap"] = 1
+        parts = audit.plan(state, data)["specs"]
+        self.assertEqual([(s["part"], s["depends_on"]) for s in parts], [(1, None), (2, 0)])
 
     def test_aa02_plan_caps_the_questions_in_the_arbitrated_order(self):
         """AA-02: --max-questions keeps the first questions of the arbitrated order; corrections get lens specs."""

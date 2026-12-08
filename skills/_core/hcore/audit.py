@@ -827,8 +827,13 @@ def plan(state: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
             work.append(dict(f, milestone=int(number)))
         work.sort(key=lambda f: f["milestone"])
         heavy = {f["id"] for f in work if f.get("severity") in PROTECTED_SEVERITIES}
-        capped = tshirt.apply_cap_protecting(tshirt.plan_specs(work, "category-milestone"), cap,
-                                             lambda s: bool(heavy & set(s["findings"])))
+        specs = tshirt.plan_specs(work, "category-milestone")
+        capped = tshirt.apply_cap_protecting(specs, cap, lambda s: bool(heavy & set(s["findings"])))
+        # depends_on is a position in `specs`; the kept list is not always a prefix of it
+        position = {id(s): i for i, s in enumerate(capped["kept"])}
+        for s in capped["kept"]:
+            if s["depends_on"] is not None:
+                s["depends_on"] = position.get(id(specs[s["depends_on"]]))
         kept_ids = {i for s in capped["kept"] for i in s["findings"]}
         return {"specs": capped["kept"], "excess_specs": capped["excess"], "over_cap": capped["over_cap"],
                 "not_retained_cap": [f["id"] for f in work if f["id"] not in kept_ids],
