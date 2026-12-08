@@ -1554,9 +1554,11 @@ def cmd_audit_assemble(args: argparse.Namespace) -> int:
     blocks_: List[Tuple[str, str]] = []
     imports: List[Dict[str, str]] = []
     consumed: List[Path] = []
+    states: List[Dict[str, Any]] = []
     for value in args.set_run:
         run = _run_path(value)
         state = runs.load_state(run)
+        states.append(state)
         if not state.get("section_file"):
             raise Usage("run %s has no rendered section: call 'audit render' first" % value)
         path = repo / runs.RUNS_DIR / state["section_file"]
@@ -1565,11 +1567,21 @@ def cmd_audit_assemble(args: argparse.Namespace) -> int:
         consumed.append(path)
     result = unified.assemble(repo, blocks_, args.date or datetime.now().strftime("%Y-%m-%d"),
                               [n for n in args.profiles.split(";") if n], [n for n in args.lenses.split(";") if n],
-                              args.sampled, imports)
+                              args.sampled, imports, unified.coverage_rows(states, _families(args.families)))
     for path in consumed:
         path.unlink()
     emit(result)
     return 0
+
+
+def _families(value: Optional[str]) -> List[Tuple[str, str]]:
+    """`--families "name: why;name: why"`: the families the domain imposes (issue #1)."""
+    out = []
+    for item in (value or "").split(";"):
+        name, _, why = item.partition(":")
+        if name.strip():
+            out.append((name.strip(), why.strip()))
+    return out
 
 
 def cmd_audit_spec(args: argparse.Namespace) -> int:
@@ -2280,6 +2292,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--lenses", required=True, help="l;l")
     q.add_argument("--date", default=None)
     q.add_argument("--sampled", action="store_true")
+    q.add_argument("--families", default=None,
+                   help="families the domain imposes that no lens covers: \"name: why;name: why\" (coverage table)")
     q.set_defaults(func=cmd_audit_assemble)
     q = asub.add_parser("alias-args", help="arguments of an old audit skill -> arguments of /audit (AX-05)")
     q.add_argument("--skill", required=True, choices=sorted(aliases.ALIASES))
