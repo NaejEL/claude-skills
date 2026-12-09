@@ -1994,6 +1994,15 @@ def cmd_runs_stuck(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_runs_active(args: argparse.Namespace) -> int:
+    """Issue #21: the activation markers of the repository and its worktrees, with the command removing each."""
+    root = Path(args.root).resolve()
+    found = stuck.active(Runner(cwd=str(root)), root)
+    emit({"active": found, "live": len([f for f in found if not f.get("stale") and not f.get("unreadable")]),
+          "stale": len([f for f in found if f.get("stale")])})
+    return 0
+
+
 def cmd_chain_exec(args: argparse.Namespace) -> int:
     return chain.exec_card(Path(args.root), args.id)
 
@@ -2151,6 +2160,9 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--older-than-min", type=float, default=30.0)
     q.add_argument("--max-age-days", type=float, default=14.0)
     q.set_defaults(func=cmd_runs_stuck)
+    q = rnsub.add_parser("active", help="activation markers of the hooks, in the repository and its worktrees (issue #21)")
+    q.add_argument("--root", default=".")
+    q.set_defaults(func=cmd_runs_active)
     p = sub.add_parser("interp", help="interpreter detection (D5)")
     p.add_argument("--timeout", type=float, default=interp.TIMEOUT)
     p.set_defaults(func=cmd_interp)
