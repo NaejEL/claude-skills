@@ -238,6 +238,8 @@ Each stop writes a `.harness/runs/STOP-<timestamp>.md` file (in English, 40 line
 
 A run nobody moves is easy to miss: `harness.py runs stuck` lists the open runs of the repository and of its worktrees idle for 30 minutes or more (`--older-than-min`, `--max-age-days`): a cycle waiting for its builder or its verifier, an approved cycle never delivered, a ship-pr run whose PR was never opened or never merged. Every `--run` option takes the journal path or the run id `<skill>-<timestamp>`.
 
+The hooks of a cycle are switched on by an activation marker written in the tree where the cycle runs, often a worktree, invisible from the main tree. `harness.py runs active` lists the markers of the repository and of its worktrees (session, skill, run, spec, age, `stale` when the run is over or older than 12 hours), each with the `harness.py deactivate --root <worktree> --run <run> [--session <id>]` command that removes it.
+
 In auto mode, Claude Code may refuse a subagent's command in the middle of a cycle. `harness.py permissions check` compares the Bash rules a cycle needs (`chain.allowed_tools` of `.claude/harness.json`, else the `--allowedTools` list of `ci/factory.sh`) with the `permissions.allow` rules of the project and of the user; `factory-run start` returns the missing ones as `permissions_missing`, and the orchestrator shows them once. `harness.py permissions grant` adds them to `.claude/settings.local.json` (personal, not versioned): it is the user's decision, never run by an agent. The harness guard still applies to an allowed command.
 
 ## Hooks
