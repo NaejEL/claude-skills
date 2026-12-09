@@ -1,15 +1,15 @@
 {
-  "core_version": "4.1.10",
+  "core_version": "4.1.11",
   "repo": {
-    "commit": "af8b9ec44a3b6b21dd7fe7c7c46f02aec2624596",
-    "describe": "3.0.11",
+    "commit": "308c650faf7c8b1b35e12123575337df7c6797d3",
+    "describe": "3.0.12",
     "dirty": true
   },
-  "entry": "f5ad514a214a3d9d351b1b56ea443a3f2631806a2c1db4535bcd53cee97ae783",
+  "entry": "87fc9899db9aeb7756de9415833691fddcb85f059ca452cbb5f406c31b1fc15a",
   "files": {
     "STAMP.md": "5f8cf7bbbb0ad66444cef1743d8b145bcb7f77941034309811852aafdd6fe7be",
     "harness.py": "8c70c91941c25383ba91d7e9ad1ef8ec221bba0aa6ae39b641e2080972088120",
-    "hcore/__init__.py": "c78fdea447a23f3492705ee4417eba9885f53613bcce19c4c3e34ae9e87fa01e",
+    "hcore/__init__.py": "5d1c24fd0f6a75e26489825c8cd671074ff2060b2584ecb817f6c8939e2a6764",
     "hcore/aliases.py": "8fdfa3b2dec6d306f93b80e0fe771db45643a8fb7d3227c59cabd8c4b28de10c",
     "hcore/audit.py": "c0342384fcb170899986b19616cc85ad7a573e20e54cc4c982d7d4dc43413ec7",
     "hcore/automerge.py": "b64df7e2df1ef6823e8d78f5b453203c75da11530b894c60aa4f572135bad22e",
@@ -54,7 +54,7 @@
     "hcore/scope.py": "9a541c9114b5b387f7d686c9be55251814cc1c23bc844ceb19528c41dae5a162",
     "hcore/scout.py": "6faa518c3b5dbde60e739b63559c1ad5891c2f8df4a876b8a59ae7fc6f6a732c",
     "hcore/shippr.py": "8b8e04b4cf2fc9707e16573fb978b28e80eafce8ae243ece705b30530c70dd11",
-    "hcore/specfile.py": "48733191ad24afa52c921ff1efcd6890c9188ca57c1076c7fe24f077807328e2",
+    "hcore/specfile.py": "d87b706447a892eb2dc4c9b4a7fc25eead05ed320cf1645d7c68add8bda242a1",
     "hcore/stack.py": "39843d9966564bc279d5f8f088da4c28cc7f166fe310dc6be06620ccc6ff280a",
     "hcore/stamp.py": "93f903717ee7a1c9215152eb56003ec421a72d8529f41ce73a37ad8c808173d4",
     "hcore/stops.py": "05a2e469e2a06ff5748c62d51d6478a889ce6a7441c4e391cd4700e4215d5b4a",
@@ -65,7 +65,7 @@
     "hcore/verdicts.py": "cb5e559959df95a2612ce7b6247796430d512f23dc5afd1e181c447a0029af91",
     "hcore/version.py": "0d0b0661ca6cf13c14ff77b812d933d6d4165c4ec159cf9abdb5bfd384a304f0",
     "hcore/worktrees.py": "f114ab9563ecc4325d0409f228629960d69c21cc13d90d49f8217e944afebf65",
-    "history.json": "ae32ed721d90527034bd362a8c439618c0db1dcea133dfeacebb332aad95503b",
+    "history.json": "55efd4d2a3bd9612aab6c4168edfc07a2035ebe6924b51064a996538559245b0",
     "hooks/hook.py": "f41e18ab8ce7bf76ee6c0e17a04c67c3efefe5a7959ece1c1f09f6d16870387a",
     "profiles/SCHEMA.md": "6149a7e6a97f51ff5b647c2755c2a1772782237818113b6056e18fb3fc5b1d48",
     "profiles/research/install.md": "4ad6b5aa964d2df1b8c1aad541780cf3b2ac6aa840a8df2739f60052c412446c",
@@ -183,7 +183,7 @@
     "tests/test_scan.py": "254b31ce8f9b13e05fe32f4d7d183a9f5b9cd2bc4c7cb31a15f0275b9bbaeb3c",
     "tests/test_scout.py": "8e6d773b5e2e085810bc111530db03a8342775ed0d5ed1e8421fec00c1f1ba9d",
     "tests/test_shippr.py": "f9ef10f4ffdd772fd2835aaa31f1fd44dc31a264c82a1f15b389e96e86c61329",
-    "tests/test_specfile.py": "11abe0318dbf3df015280aef1f21b0d28d52a77ea17bb6a3d478303f1e76e199",
+    "tests/test_specfile.py": "bd78c7f696ef8cdb6cb7079abef5299299f287576cc85257d398f6691237b294",
     "tests/test_stack.py": "56e0709d80aac25ffc5f400606775d74190efe9a9f1e20b1aaf3dd842e086db6",
     "tests/test_stamp.py": "d691403b51c3af1b74dd4dcbda1e067bf42898d510b8a007a1130639c482cb7d",
     "tests/test_stamp_full.py": "07a3e6aea5fe0bdf9117b77b0aa4d7da3203039a2789f0cfff0390b7336b1c42",
@@ -194,7 +194,7 @@
     "tests/test_upgrade_gates.py": "998a52d288a23ed747ca228a349834d6cfc9c5c8143140a812b7c717490f5f40",
     "tests/test_upgrade_phase2_real.py": "ff454b80679ff22b95e0d5df2017a01dc18d96c0d17cafd3302d93ca025cd458",
     "tests/test_verdicts.py": "8f93d218deb6085d9ad9d388950c9dbb4120f294d56c6a8fce90e7c596658d7c",
-    "tests/test_version.py": "f53da97744ffa03957999024557ddae5cf92805628e3c0d89924ed012d7538bb",
+    "tests/test_version.py": "d556446449b7dd0f7b3280a53d9b1cebc93a686ac0c86fcdcbe2f1cf37ecb6a4",
     "tests/test_worktrees.py": "b2b0722ca5fb764f16cf6bdc27bb47ad1dd61a5ec03700b69ef272a1a1fd364b",
     "tests/upgrade_fixtures.py": "128fd357fac9fe3bd061dc0ff3cfd6bf8ccc77c27333f3a563dd2570760f64ff"
   }

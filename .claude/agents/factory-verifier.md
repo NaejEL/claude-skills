@@ -1,5 +1,5 @@
 ---
-# harness: claude-skills 3.0.11 (core 4.1.10)
+# harness: claude-skills 3.0.12 (core 4.1.11)
 # >>> harness.frontmatter >>>
 name: factory-verifier
 description: "Adversarial verification of an implementation against its spec — runs the tests, tries to break it, returns a strict JSON verdict. Never modifies the code."
