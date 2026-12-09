@@ -4,6 +4,7 @@ import json
 import unittest
 
 import helpers
+import phase4
 from hcore import perms
 
 
@@ -57,6 +58,25 @@ class CheckGrantTest(helpers.TempDirCase):
         res = helpers.harness(["permissions", "check", "--root", str(self.root)], self.root)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("Bash(npm test)", json.loads(res.stdout)["needed"])
+
+
+class StartTest(helpers.TempDirCase):
+    def test_factory_run_start_returns_the_missing_rules_and_an_allowed_rule_removes_them(self):
+        """Issue #23, through the CLI: never blocking, the rules and the grant command in the result."""
+        helpers.init_repo(self.tmp)
+        write(self.tmp / "ci" / "factory.sh", 'claude -p x --allowedTools "Read,Bash(zz-cycle-tool *)"\n')
+        phase4.write_spec(self.tmp, "SPEC-a.md", phase4.spec_text("APPROUVEE"))
+
+        def start():
+            src = helpers.write_output(self.tmp, "factory-run-arguments.txt", "specs/SPEC-a.md")
+            res = helpers.harness(["factory-run", "start", "--arguments-file", src], self.tmp)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            return json.loads(res.stdout)
+        first = start()
+        self.assertEqual(first["permissions_missing"]["rules"], ["Bash(zz-cycle-tool *)"])
+        self.assertIn("permissions grant", first["permissions_missing"]["grant"])
+        write(self.tmp / ".claude" / "settings.local.json", {"permissions": {"allow": ["Bash(zz-cycle-tool:*)"]}})
+        self.assertNotIn("permissions_missing", start())
 
 
 if __name__ == "__main__":
