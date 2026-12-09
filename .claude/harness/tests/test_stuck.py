@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import subprocess
 import time
 import unittest
@@ -113,7 +114,10 @@ class ActiveTest(helpers.TempDirCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         data = json.loads(res.stdout)
         self.assertEqual((data["live"], data["stale"]), (1, 1))
-        scope.deactivate(wt, live.relative_to(wt).as_posix(), "sess-1")     # what the listed command does
+        args = shlex.split(wt_entry["deactivate"])[1:]                      # the listed command, run from the main tree
+        res = helpers.harness(args, repo)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(json.loads(res.stdout)["removed"], 1)
         self.assertEqual([f["skill"] for f in stuck.active(Runner(cwd=str(repo)), repo)], ["ship-pr"])
 
 

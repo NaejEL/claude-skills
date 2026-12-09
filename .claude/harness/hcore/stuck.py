@@ -116,7 +116,8 @@ def active(run: Run, root: Path, now: Optional[float] = None) -> List[Dict[str, 
             for entry in stack:
                 if not isinstance(entry, dict):
                     continue
-                command = 'harness.py deactivate --root "%s" --run "%s"' % (place, entry.get("run"))
+                # an absolute --run: `deactivate` resolves it against the cwd, not --root
+                command = 'harness.py deactivate --root "%s" --run "%s"' % (place, place / str(entry.get("run")))
                 if session:
                     command += ' --session "%s"' % session
                 found.append({"worktree": str(place), "main": worktrees._norm(place) == worktrees._norm(root),
