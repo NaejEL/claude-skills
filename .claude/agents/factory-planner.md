@@ -1,5 +1,5 @@
 ---
-# harness: claude-skills 3.0.10 (core 4.1.9)
+# harness: claude-skills 3.0.11 (core 4.1.10)
 # >>> harness.frontmatter >>>
 name: factory-planner
 description: "Analyzes a need and the existing code to draft a specification with testable acceptance criteria and open questions. Read-only."
