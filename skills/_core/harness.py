@@ -820,6 +820,12 @@ def cmd_fr_start(args: argparse.Namespace) -> int:
                  chained_from=run_options["chained_from"],
                  chain_id=run_options["chain_id"] or os.environ.get("HARNESS_CHAIN_ID") or None,
                  dirty_at_start=_git_dirty(root), untracked_at_start=scope.untracked_snapshot(root))
+    carried: List[str] = []
+    if run_options["carry_over"] and state["dirty_at_start"]:
+        # Issue #37: a batch resume hands the previous attempt's work on this spec to the new cycle as its
+        # starting point: not "dirty at start" (the delivery may commit it), and seen whole by `git diff`.
+        carried = [line[3:] for line in Runner(cwd=str(root))(["git", "status", "--porcelain"]).out.splitlines()]
+        state.update(dirty_at_start=False, untracked_at_start=[], carried_over=carried)
     run = runs.create(root, args.orchestrator, state)
     policy = _note_autonomy(run, root, flag)
     result = dict(choice, profile=prof["name"], orchestrator=args.orchestrator, run=runs.display(run),
@@ -829,6 +835,8 @@ def cmd_fr_start(args: argparse.Namespace) -> int:
         result["need"] = rest
     if resolved["warnings"]:
         result["model_warnings"] = resolved["warnings"]
+    if carried:
+        result["carried_over"] = carried
     try:
         gap = perms.missing(root)
     except Exception:          # noqa: BLE001 - a check that never blocks a cycle
@@ -2120,7 +2128,8 @@ def cmd_queue_run(args: argparse.Namespace) -> int:
     run_cmd = Runner(cwd=str(root))
     policy = _policy(root, args.autonomy)[0]
     target = _target_of(root, args.target)
-    report = queue_mod.check(run_cmd, root, target, policy, args.include_proposed)
+    report = queue_mod.check(run_cmd, root, target, policy, args.include_proposed,
+                             args.only.split(";") if args.only else None)
     if not report["ok"]:
         _stop(root, "factory-queue", "gate", "the queue cannot run unattended: %s" % "; ".join(report["blocking"]),
               {"items": report["blocking"] + ["(warning) " + w for w in report["warnings"]]})
@@ -2159,7 +2168,7 @@ def _detach_queue(root: Path, target: str, policy: str, only: Optional[str], inc
 def cmd_queue_check(args: argparse.Namespace) -> int:
     root = Path(args.root)
     emit(queue_mod.check(Runner(cwd=str(root)), root, _target_of(root, args.target), _policy(root, args.autonomy)[0],
-                         args.include_proposed))
+                         args.include_proposed, args.only.split(";") if args.only else None))
     return 0
 
 
@@ -2746,7 +2755,7 @@ def build_parser() -> argparse.ArgumentParser:
         if name in ("run", "check", "next"):
             q.add_argument("--include-proposed", action="store_true",
                            help="also build the PROPOSED specs (by default only `Status: APPROVED` ones run)")
-        if name == "run":
+        if name in ("run", "check"):
             q.add_argument("--only", default=None, help="a;b")
             q.add_argument("--detach", action="store_true",
                            help="issue #30: run in its own session (survives this one); follow with `queue status`")

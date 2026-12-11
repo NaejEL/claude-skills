@@ -10,12 +10,12 @@
   ],
   "skills": {
     "software-factory": {
-      "repo_commit": "6623ca56e0fcd2042730970f4630b61c8df1ba1f",
-      "repo_describe": "3.0.15",
+      "repo_commit": "3a6be2c830a09d9bc038556e502046215ec7a7ad",
+      "repo_describe": "3.0.16",
       "repo_dirty": true,
-      "core_version": "4.1.14",
+      "core_version": "4.1.15",
       "installed_at": "2026-11-01T17:33:07+01:00",
-      "updated_at": "2026-12-11T19:48:27+01:00",
+      "updated_at": "2026-12-11T19:57:17+01:00",
       "options": {
         "stacks": [],
         "interpreter": "py -3",
@@ -58,7 +58,7 @@
           "kind": "generated",
           "blocks": {
             "harness.frontmatter": "cd4e9561b47ff6e20a603c8981c7bf9c8c8a3859b82fe21ef3eb7a063f107100",
-            "harness.profile.software": "754e42c4840a9e06223d19b7023260b3cb7b6b648ce35afeb825e7bc24a13d1c"
+            "harness.profile.software": "66d035e67d08d0d66fb17dca34729b3b2d6cd2b7896e8e081ff3c44fe62ecbd8"
           }
         },
         ".gitignore": {

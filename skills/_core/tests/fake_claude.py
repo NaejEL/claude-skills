@@ -96,7 +96,14 @@ def main(argv):
     if action == "sleep":
         time.sleep(float(scenario.get("seconds", 30)))
     elif action == "fail":
+        if scenario.get("partial"):                     # work left in the tree by the failed attempt
+            with open("partial.txt", "w", encoding="utf-8") as fh:
+                fh.write("half done\n")
         code = 1
+    elif action == "nodeliver":                         # approved, but the delivery commit never happened
+        write_run(skill, spec, "success")
+        with open("built-nodeliver.txt", "w", encoding="utf-8") as fh:
+            fh.write("built\n")
     elif action == "stop":
         write_stop()
         code = 1
