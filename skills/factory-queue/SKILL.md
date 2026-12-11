@@ -2,7 +2,7 @@
 name: factory-queue
 description: The project's spec queue — lists the specs in specs/ with their derived status (proposed, blocked, in progress, verified, delivered, merged), their dependencies and their priority, then, with `run`, builds and delivers each eligible spec one after another in headless child processes (factory-run then ship-pr). Use when the user wants to see where their specs stand, or to run the pending specs (for example those written by /audit) without intervening.
 user-invocable: true
-argument-hint: "[run|check|status] [--only \"a;b\"] [--target <branch>] [--autonomy gate|auto] [--attached]"
+argument-hint: "[run|check|status] [--only \"a;b\"] [--target <branch>] [--autonomy gate|auto] [--include-proposed] [--attached]"
 ---
 
 # Factory queue — run the specs, one by one
@@ -19,14 +19,14 @@ Python code (standard library, ≥ 3.9) in `${CLAUDE_SKILL_DIR}/../_core/`: **FQ
 
 ## Check (`check`)
 
-`K queue check --root . [--target <branch>] --autonomy auto` returns `ok`, `blocking` (policy, factory missing, dirty tree, `claude` or `gh` unusable, billing variables, nothing to run), `warnings` (Bash rules not allowed, with the `permissions grant` command; a spec that will stop at "verified" because of its manual `Delivered when:` and the specs it holds back; a live cycle in this same tree) and `will_run`, the specs the run will reach in order. Show **all** of it at once, never one wall at a time.
+`K queue check --root . [--target <branch>] --autonomy auto [--include-proposed]` returns `ok`, `blocking` (policy, factory missing, dirty tree, `claude` or `gh` unusable, billing variables, nothing to run), `warnings` (Bash rules not allowed, with the `permissions grant` command; a spec that will stop at "verified" because of its manual `Delivered when:` and the specs it holds back; a live cycle in this same tree) and `will_run`, the specs the run will reach in order. Show **all** of it at once, never one wall at a time.
 
 ## Run (`run`)
 
 1. **Policy**: `run` requires `auto` (FQ-09) — `--autonomy auto` or the stamp; otherwise `gate` stop "requires --autonomy auto" (children can raise no question). Gate `factory-run.approval` and co.: never raised here.
 2. **Target**: `--target`, otherwise `ship_pr.target` from the stamp, otherwise `origin/HEAD`.
 3. **Check first**: run the `check` above and show its result. If a `warnings` entry says a cycle is live in this tree, tell the user the queue will switch branches and pull here, and suggest a dedicated clone (`git clone <remote> <dir>`, then run there); go on only if they confirm.
-4. `K queue run --root . --target <target> [--only "a;b"] --autonomy auto --detach` (without `--detach` only when the user passes `--attached`). The core runs `check` again (a blocking wall → `gate` stop listing them all), then starts the queue in its own session and returns `pid`, `log` and the `status` command: the queue survives this conversation. The loop: next eligible spec (proposed, answers ready, or interrupted; dependencies merged) → child `factory-run <spec> --ship <target>` (CH-01) → back to an up-to-date `<target>`.
+4. `K queue run --root . --target <target> [--only "a;b"] --autonomy auto [--include-proposed] --detach` (without `--detach` only when the user passes `--attached`). The core runs `check` again (a blocking wall → `gate` stop listing them all), then starts the queue in its own session and returns `pid`, `log` and the `status` command: the queue survives this conversation. Only `Status: APPROVED` specs run, unless the user passes `--include-proposed` (after `/audit`, whose specs are proposed); never add it on your own. Stopping the session or its background task does not stop a detached queue. The loop: next eligible spec (approved, or proposed with the flag; dependencies merged) → child `factory-run <spec> --ship <target>` (CH-01) → back to an up-to-date `<target>`.
    - A child cut by a **usage limit or an API error** is retried after the reset time it gives (else 30 min), up to 6 h of waiting per spec; work left in the tree is kept in a stash named `factory-queue: partial work of <spec> (chain <id>)`.
    - A **failed** spec does not stop the queue: its dependents stay ineligible, the independent specs run. After **3 failures in a row** the queue stops (`child`). At the end, failures give a `child` stop listing each spec and its reason.
    - A PR left open does not stop the queue; its dependents stay ineligible.

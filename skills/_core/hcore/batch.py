@@ -275,7 +275,7 @@ def spec_name(spec: str) -> str:
 
 
 def run_batch(root: Path, patterns: List[str], parallel: int, target: str, policy: str, run: Run,
-              resume: Optional[str] = None, on_run=None) -> Dict[str, Any]:
+              resume: Optional[str] = None, on_run=None, include_proposed: bool = False) -> Dict[str, Any]:
     """FB-04 to FB-08. Raises StopRequest (kind gate, child or conflict) after the children in progress ended."""
     root = Path(root)
     lock = queue_mod.coordinator_lock(run, root)
@@ -306,18 +306,20 @@ def run_batch(root: Path, patterns: List[str], parallel: int, target: str, polic
         journal.append(journal_path, {"event": "autonomy", "value": policy, "source": "flag"})
         listing = queue_mod.scan(run, root, target)
         batch.last_fetch = batch.clock()
-        eligible_now = {r["file"] for r in listing["specs"] if queue_mod.eligible(r)}
+        eligible_now = {r["file"] for r in listing["specs"] if queue_mod.eligible(r, include_proposed)}
         inside = {Path(s).name for s in specs}
         not_eligible = []
         for s in specs:
             row = next((r for r in listing["specs"] if r["file"] == Path(s).name), None)
-            deps_ok = row is not None and not row["errors"] and row["status"] in (queue_mod.PROPOSED, queue_mod.READY) \
+            deps_ok = row is not None and not row["errors"] and queue_mod.runnable(row, include_proposed) \
                 and all(d in inside for d in row["unsatisfied"])
             if not deps_ok and Path(s).name not in eligible_now:
                 batch.status[s] = "ineligible"
                 not_eligible.append({"file": s, "status": row["status"] if row else "unknown",
                                      "reason": "; ".join(row["errors"]) if row and row["errors"] else
                                      "waits for " + ", ".join(row["unsatisfied"]) if row and row["unsatisfied"]
+                                     else "not approved: set `Status: APPROVED`, or pass --include-proposed"
+                                     if row and not queue_mod.runnable(row, include_proposed)
                                      else "status %s" % (row["status"] if row else "unknown")})
         batch.save()
         batch.schedule()

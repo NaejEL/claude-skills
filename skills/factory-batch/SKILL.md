@@ -3,7 +3,7 @@ name: factory-batch
 description: Batch of specs in parallel — builds several specs at once, each in its own git worktree (up to 4 headless children), then delivers them one at a time in queue order (rebase onto the target, ship-pr, merge, cleanup). Use when the user wants to run several independent specs faster than /factory-queue, without touching their own worktrees.
 disable-model-invocation: true
 user-invocable: true
-argument-hint: "<glob…> [--parallel N] [--target <branch>] [--autonomy gate|auto] [--resume <id>]"
+argument-hint: "<glob…> [--parallel N] [--target <branch>] [--autonomy gate|auto] [--resume <id>] [--include-proposed]"
 ---
 
 # Factory batch — several specs in parallel, a single ship at a time
@@ -17,7 +17,7 @@ Python code (standard library, ≥ 3.9) in `${CLAUDE_SKILL_DIR}/../_core/`: **FB
 ## Flow
 
 1. **Policy**: like `/factory-queue run`, `auto` is required (FQ-09, FB-07); a single coordinator per repository (FQ-07).
-2. `K batch run --root . <glob…> [--parallel N] [--target <target>] --autonomy auto [--resume <id>]` (long call: launch it in the background with the Bash tool and follow `.harness/runs/factory-batch-<timestamp>.jsonl`). `--parallel`: default 2, capped at 4. The core expands and sorts the globs, reports ineligible specs (`not_eligible`), then for each slot: worktree `<repo>.harness-wt/<slug>` on branch `factory/<slug>` from `origin/<target>` (the spec is transferred there if it differs from the base, the original is moved under `.harness/runs/handoff/`), then a child `factory-run <spec> --deliver-only`.
+2. `K batch run --root . <glob…> [--parallel N] [--target <target>] --autonomy auto [--resume <id>] [--include-proposed]` (only `Status: APPROVED` specs are built unless `--include-proposed` is given; the others are reported ineligible, "not approved") (long call: launch it in the background with the Bash tool and follow `.harness/runs/factory-batch-<timestamp>.jsonl`). `--parallel`: default 2, capped at 4. The core expands and sorts the globs, reports ineligible specs (`not_eligible`), then for each slot: worktree `<repo>.harness-wt/<slug>` on branch `factory/<slug>` from `origin/<target>` (the spec is transferred there if it differs from the base, the original is moved under `.harness/runs/handoff/`), then a child `factory-run <spec> --deliver-only`.
 3. **Ship**: one at a time, in queue order. Before each ship, the local branch (never pushed) is rebased onto `origin/<target>`; a trivial conflict (regenerable `.knowledge/` artifacts) is resolved, any other conflict cancels the rebase, stops launches, waits for running children then stops with type `conflict` (the worktree is kept). The ship is a child `ship-pr <target> --spec <spec>` in the worktree; PR merged → the worktree's journals are copied under `.harness/runs/wt-<slug>/`, then the worktree and its local branch are deleted (never forced); PR left open → worktree kept.
 4. `--resume <id>` resumes a stopped batch (state `.harness/runs/factory-batch-<timestamp>.state.json`).
 5. Report: state of each spec (merged, left open, failed, ineligible), paths of the worktrees kept, of the journal and of the STOPs.

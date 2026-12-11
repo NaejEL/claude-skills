@@ -59,9 +59,9 @@ class RunTest(helpers.TempDirCase):
     def test_fb04_fb05_slots_single_ship_cleanup_and_collection(self):
         """FB-04, FB-05, FB-06, FB-08, CA-24: at most N builds at once, never two ships at once, every PR merged,
         the logs of the worktrees collected under .harness/runs/wt-<slug>/ before the removal."""
-        work = self.project({"SPEC-a.md": phase4.spec_text("PROPOSEE", "A", ["Priorité : 1"]),
-                             "SPEC-b.md": phase4.spec_text("PROPOSEE", "B", ["Priorité : 2"]),
-                             "SPEC-c.md": phase4.spec_text("PROPOSEE", "C", ["Priorité : 3"])})
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A", ["Priorité : 1"]),
+                             "SPEC-b.md": phase4.spec_text("APPROUVEE", "B", ["Priorité : 2"]),
+                             "SPEC-c.md": phase4.spec_text("APPROUVEE", "C", ["Priorité : 3"])})
         phase4.scenario(self.tmp, {"*": {"action": "merge", "seconds": 1.2}})
         # the two first builds must overlap whatever the speed of the machine: the worktrees are created one at a
         # time (git_lock), so the second build starts late; the builds of a, b hold a 6 s window instead of 1.2 s
@@ -109,7 +109,7 @@ class RunTest(helpers.TempDirCase):
         work = self.project({})
         (work / ".git" / "info" / "exclude").write_text(
             ".harness/runs/\n.claude/findings.jsonl\n.claude/findings.lock\nspecs/\n", encoding="utf-8")
-        phase4.write_spec(work, "SPEC-a.md", phase4.spec_text("PROPOSEE", "A"))      # local only: transferred, original moved
+        phase4.write_spec(work, "SPEC-a.md", phase4.spec_text("APPROUVEE", "A"))      # local only: transferred, original moved
         phase4.scenario(self.tmp, {"*": {"action": "fail"}})
         res = self.run_batch(work, "specs/*.md")
         self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
@@ -123,7 +123,7 @@ class RunTest(helpers.TempDirCase):
 
     def test_fb06_resume_reevaluates_a_spec_recorded_ineligible(self):
         """FB-06: a spec recorded `ineligible` may have become eligible: --resume looks at it again and builds it."""
-        work = self.project({"SPEC-a.md": phase4.spec_text("PROPOSEE", "A")})
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A")})
         phase4.scenario(self.tmp, {"*": {"action": "fail"}})
         self.assertEqual(self.run_batch(work, "specs/*.md").returncode, 1)
         journal_path = sorted((work / ".harness" / "runs").glob("factory-batch-*.jsonl"))[0]
@@ -138,8 +138,8 @@ class RunTest(helpers.TempDirCase):
 
     def test_fb05_a_non_trivial_conflict_aborts_the_rebase_and_stops_with_the_worktree_kept(self):
         """FB-05, CA-24: rebase conflict -> `rebase --abort`, stop `conflict`, the worktree is kept, the first PR merged."""
-        work = self.project({"SPEC-a.md": phase4.spec_text("PROPOSEE", "A", ["Priorité : 1"]),
-                             "SPEC-b.md": phase4.spec_text("PROPOSEE", "B", ["Priorité : 2"])}, shared=True)
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A", ["Priorité : 1"]),
+                             "SPEC-b.md": phase4.spec_text("APPROUVEE", "B", ["Priorité : 2"])}, shared=True)
         phase4.scenario(self.tmp, {"SPEC-a.md": {"action": "merge", "files": {"shared.txt": "from a\n"}},
                                    "SPEC-b.md": {"action": "merge", "files": {"shared.txt": "from b\n"}}})
         res = self.run_batch(work, "specs/*.md", "--parallel", "2")
@@ -159,8 +159,8 @@ class RunTest(helpers.TempDirCase):
 
     def test_fb04_a_spec_whose_dependency_is_in_the_batch_waits_for_its_merge(self):
         """FB-04: b depends on a: b is built only after a is merged."""
-        work = self.project({"SPEC-a.md": phase4.spec_text("PROPOSEE", "A"),
-                             "SPEC-b.md": phase4.spec_text("PROPOSEE", "B", ["Dépend de : SPEC-a"])})
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A"),
+                             "SPEC-b.md": phase4.spec_text("APPROUVEE", "B", ["Dépend de : SPEC-a"])})
         phase4.scenario(self.tmp, {"*": {"action": "merge", "seconds": 0.2}})
         d = out(self, self.run_batch(work, "specs/*.md", "--parallel", "2"))
         self.assertEqual(sorted(d["status"].values()), ["merged", "merged"])
@@ -173,7 +173,7 @@ class RunTest(helpers.TempDirCase):
 
     def test_fb02_the_specs_that_are_not_eligible_are_reported(self):
         """FB-02: a blocked spec is not launched and appears in `not_eligible`."""
-        work = self.project({"SPEC-a.md": phase4.spec_text("PROPOSEE", "A"),
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A"),
                              "SPEC-z.md": phase4.spec_text("BLOQUEE", header=["Questions bloquantes : Q1"],
                                                           questions=["- Q1 — a ?", "  Réponse :"])})
         phase4.scenario(self.tmp, {"*": {"action": "merge"}})
@@ -183,7 +183,7 @@ class RunTest(helpers.TempDirCase):
 
     def test_fb07_the_batch_requires_the_auto_policy_and_one_coordinator(self):
         """FB-07: FQ-09 and FQ-07 apply to the batch."""
-        work = self.project({"SPEC-a.md": phase4.spec_text("PROPOSEE", "A")})
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A")})
         res = self.run_batch(work, "specs/*.md", autonomy=None)
         self.assertEqual(res.returncode, 1)
         self.assertIn("requires --autonomy auto", res.stderr)
@@ -194,7 +194,7 @@ class RunTest(helpers.TempDirCase):
 
     def test_fb06_resume_of_an_unknown_batch_is_a_usage_error(self):
         """FB-06: --resume <id> needs an existing state."""
-        work = self.project({"SPEC-a.md": phase4.spec_text("PROPOSEE", "A")})
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A")})
         res = self.run_batch(work, "--resume", "20200101-000000")
         self.assertEqual(res.returncode, 2)
         self.assertIn("unknown batch", res.stderr)

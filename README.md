@@ -118,11 +118,11 @@ Lists the specs in `specs/` with their derived status (proposed, blocked, in pro
 ```text
 /factory-queue
 /factory-queue check [--target main] --autonomy auto
-/factory-queue run [--only "SPEC-a.md;SPEC-b.md"] [--target main] [--autonomy auto] [--attached]
+/factory-queue run [--only "SPEC-a.md;SPEC-b.md"] [--target main] [--autonomy auto] [--include-proposed] [--attached]
 /factory-queue status
 ```
 
-For a run of hours or days without you: `check` lists every wall at once (nothing approved to run, `gh` not authenticated, Bash rules not allowed, a spec whose manual `Delivered when:` will hold back its dependents, a live cycle in the same tree). `run` then starts the queue **detached**: it survives the session that launched it, and you can close it. A usage limit or an API error is waited out (the reset time it gives, else 30 min) and the spec retried; work cut in the middle is kept in a named `git stash`. A failed spec skips only its dependents, the others run; three failures in a row stop the queue. A spec interrupted by a reboot or a killed queue is resumed by the next `run`. `status` says where it stands: done, failed and why, current spec, waiting until when, what is left. Run it in a tree no other session works in (a dedicated clone), since the queue switches branches and pulls there.
+For a run of hours or days without you: Only specs in `Status: APPROVED` run, so nothing unreviewed is built unattended; `--include-proposed` also builds the proposed ones (an `/audit` queue). `check` lists every wall at once (nothing approved to run, `gh` not authenticated, Bash rules not allowed, a spec whose manual `Delivered when:` will hold back its dependents, a live cycle in the same tree). `run` then starts the queue **detached**: it survives the session that launched it, and you can close it. A usage limit or an API error is waited out (the reset time it gives, else 30 min) and the spec retried; work cut in the middle is kept in a named `git stash`. A failed spec skips only its dependents, the others run; three failures in a row stop the queue. A spec interrupted by a reboot or a killed queue is resumed by the next `run`. `status` says where it stands: done, failed and why, current spec, waiting until when, what is left. Run it in a tree no other session works in (a dedicated clone), since the queue switches branches and pulls there.
 
 ### `factory-batch`
 

@@ -209,17 +209,23 @@ def order(rows: Dict[str, Dict[str, Any]]) -> List[str]:
     return done
 
 
-def eligible(row: Dict[str, Any]) -> bool:
-    """FQ-06: proposed (or answers ready), or interrupted (issue #30), every dependency merged, no error."""
-    ready = row["status"] in (PROPOSED, READY) or (row["status"] == IN_PROGRESS and row.get("interrupted"))
-    return ready and not row["unsatisfied"] and not row["errors"]
+def runnable(row: Dict[str, Any], include_proposed: bool = False) -> bool:
+    """A spec the queue may build: `Status: APPROVED`, or any proposed one with `include_proposed`
+    (the maintainer reviews what runs unattended; an /audit queue passes the flag)."""
+    return row["status"] in (PROPOSED, READY) and (include_proposed or bool(row.get("approved")))
 
 
-def next_spec(listing: Dict[str, Any], attempted: Set[str]) -> Optional[Dict[str, Any]]:
-    return next((r for r in listing["specs"] if r["file"] not in attempted and eligible(r)), None)
+def eligible(row: Dict[str, Any], include_proposed: bool = False) -> bool:
+    """FQ-06: approved (or proposed with `include_proposed`), every dependency merged, no error."""
+    return runnable(row, include_proposed) and not row["unsatisfied"] and not row["errors"]
 
 
-def leftovers(listing: Dict[str, Any], attempted: Set[str]) -> List[Dict[str, str]]:
+def next_spec(listing: Dict[str, Any], attempted: Set[str],
+              include_proposed: bool = False) -> Optional[Dict[str, Any]]:
+    return next((r for r in listing["specs"] if r["file"] not in attempted and eligible(r, include_proposed)), None)
+
+
+def leftovers(listing: Dict[str, Any], attempted: Set[str], include_proposed: bool = False) -> List[Dict[str, str]]:
     """FQ-06: what is left at the end of the queue, and why."""
     out = []
     for r in listing["specs"]:
@@ -229,6 +235,8 @@ def leftovers(listing: Dict[str, Any], attempted: Set[str]) -> List[Dict[str, st
             why = "; ".join(r["errors"])
         elif r["file"] in attempted:
             why = "attempted in this queue: not merged (PR left open or child stopped)"
+        elif r["status"] in (PROPOSED, READY) and not runnable(r, include_proposed):
+            why = "not approved: set `Status: APPROVED`, or run the queue with --include-proposed"
         elif r["unsatisfied"]:
             why = "waits for " + ", ".join(r["unsatisfied"])
         else:
@@ -320,7 +328,7 @@ def _failed_items(failures: List[Dict[str, Any]]) -> List[str]:
 
 def run_queue(root: Path, target: str, only: Optional[List[str]], policy: str, run: Run,
               on_run: Optional[Callable[[Path], None]] = None, sleep: Callable[[float], None] = time.sleep,
-              clock: Callable[[], float] = time.time) -> Dict[str, Any]:
+              clock: Callable[[], float] = time.time, include_proposed: bool = False) -> Dict[str, Any]:
     """FQ-06: the sequential loop. A StopRequest is raised for the stops of the
     loop; `on_run` receives the journal path of the queue run as soon as it exists
     (the CLI writes the STOP file against it)."""
@@ -329,7 +337,8 @@ def run_queue(root: Path, target: str, only: Optional[List[str]], policy: str, r
     with runs.locked_file(lock, 0, "the coordinator of this repository"):
         preflight(run, root, target, policy)
         journal_path = Path(runs.create(root, "factory-queue", {"target": target, "policy": policy,
-                                                                 "pid": os.getpid(), "status": "running"}))
+                                                                 "pid": os.getpid(), "status": "running",
+                                                                 "include_proposed": include_proposed}))
         if on_run:
             on_run(journal_path)
         journal.append(journal_path, {"event": "autonomy", "value": policy, "source": "flag"})
@@ -341,7 +350,7 @@ def run_queue(root: Path, target: str, only: Optional[List[str]], policy: str, r
         while True:
             listing = scan(run, root, target)
             skipped = {r["file"] for r in listing["specs"] if wanted and r["file"] not in wanted}
-            row = next_spec(listing, attempted | skipped)
+            row = next_spec(listing, attempted | skipped, include_proposed)
             if row is None:
                 break
             attempted.add(row["file"])
@@ -393,7 +402,7 @@ def run_queue(root: Path, target: str, only: Optional[List[str]], policy: str, r
             outcomes.append({"file": row["file"], "chain": card["id"]})
         final = scan(run, root, target)
         summary = {"run": runs.display(journal_path), "attempted": sorted(attempted), "outcomes": outcomes,
-                   "failed": failures, "left": leftovers(final, attempted)}
+                   "failed": failures, "left": leftovers(final, attempted, include_proposed)}
         runs.save_state(journal_path, dict(runs.load_state(journal_path), status="success" if not failures else "failed"))
         if failures:
             first = failures[0]
@@ -407,7 +416,7 @@ def run_queue(root: Path, target: str, only: Optional[List[str]], policy: str, r
 
 # ------------------------------------------------------------------ check and status (issue #30)
 
-def will_run(listing: Dict[str, Any]) -> List[Dict[str, Any]]:
+def will_run(listing: Dict[str, Any], include_proposed: bool = False) -> List[Dict[str, Any]]:
     """The specs a queue run would reach, in order: eligible now, or once their dependencies are merged
     by this run (a dependency that stops at "verified" is never merged)."""
     rows = {r["file"]: r for r in listing["specs"]}
@@ -419,7 +428,7 @@ def will_run(listing: Dict[str, Any]) -> List[Dict[str, Any]]:
         for r in listing["specs"]:
             if r["file"] in chosen or r["errors"]:
                 continue
-            ready = r["status"] in (PROPOSED, READY) or (r["status"] == IN_PROGRESS and r.get("interrupted"))
+            ready = runnable(r, include_proposed)
             deps_ok = all(d in merged or (d in chosen and not rows[d].get("delivered_when"))
                           for d in r.get("resolved") or [])
             if ready and deps_ok:
@@ -428,7 +437,7 @@ def will_run(listing: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [rows[f] for f in chosen]
 
 
-def check(run: Run, root: Path, target: str, policy: str, home: Optional[Path] = None) -> Dict[str, Any]:
+def check(run: Run, root: Path, target: str, policy: str, include_proposed: bool = False) -> Dict[str, Any]:
     """Every wall of an unattended run, listed at once (blocking ones and warnings)."""
     root = Path(root)
     blocking: List[str] = []
@@ -456,10 +465,13 @@ def check(run: Run, root: Path, target: str, policy: str, home: Optional[Path] =
                         % (entry.get("skill"), entry.get("session") or "project"))
     listing = scan(run, root, target)
     warnings += listing.get("warnings") or []
-    planned = will_run(listing)
+    planned = will_run(listing, include_proposed)
     names = [r["file"] for r in planned]
     if not planned:
-        blocking.append("nothing to run: no spec is approved and ready (see `left`)")
+        held = [r["file"] for r in listing["specs"] if r["status"] in (PROPOSED, READY) and not r.get("approved")]
+        blocking.append("nothing to run: no spec is approved and ready (see `left`)%s"
+                        % ("; %d proposed spec(s) would run with --include-proposed" % len(held)
+                           if held and not include_proposed else ""))
     unapproved = [r["file"] for r in planned if not r.get("approved")]
     if unapproved:
         warnings.append("%d of the %d specs to run are not approved (Status: APPROVED): the auto policy builds and "
@@ -471,7 +483,7 @@ def check(run: Run, root: Path, target: str, policy: str, home: Optional[Path] =
                             % (r["file"], r["delivered_when"][:120],
                                "; never merged by the queue, so %s will not run" % ", ".join(waiting) if waiting else ""))
     return {"ok": not blocking, "blocking": blocking, "warnings": warnings, "will_run": names,
-            "left": [x for x in leftovers(listing, set()) if x["file"] not in names]}
+            "left": [x for x in leftovers(listing, set(), include_proposed) if x["file"] not in names]}
 
 
 def latest_run(root: Path) -> Optional[Path]:
@@ -508,4 +520,4 @@ def status(run: Run, root: Path, target: str, now: Optional[float] = None) -> Di
     return {"run": runs.display(path), "state": word, "pid": state.get("pid"), "done": done, "failed": failed,
             "current": current if word == "running" else None,
             "stop": stopped.get("path") if stopped else None,
-            "left": leftovers(scan(run, root, target, fetch=False), set(done))}
+            "left": leftovers(scan(run, root, target, fetch=False), set(done), bool(state.get("include_proposed")))}
