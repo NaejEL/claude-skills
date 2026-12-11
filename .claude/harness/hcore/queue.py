@@ -52,7 +52,10 @@ RETRY_WAIT_S = 30 * 60              # a usage limit or an API error that gives n
 MAX_WAIT_S = 6 * 3600               # waiting allowed per spec; beyond, the spec counts as failed
 MAX_FAILURES_IN_A_ROW = 3           # beyond one spec: stop instead of burning the whole queue
 _LIMIT = re.compile(r"usage limit|rate.limit|hit your limit|limit reached|limit will reset|overloaded|"
-                    r"\b(?:429|529)\b|API Error: 5\d\d", re.I)
+                    r"\b(?:429|529)\b|API Error: 5\d\d", re.I)       # the child's own error fields
+# free-form output (a test log, a spec about rate limiting): only the CLI's own wording
+_LIMIT_OUTPUT = re.compile(r"usage limit reached|hit your limit|limit reached\|\d{9,11}|limit will reset|"
+                           r"API Error: (?:429|5\d\d)\b", re.I)
 _RESET_EPOCH = re.compile(r"limit reached\|(\d{9,11})")
 
 
@@ -294,10 +297,11 @@ def transient(root: Path, result: Dict[str, Any], now: float) -> Optional[float]
         card = chain.read_card(root, result["id"])
     except (OSError, ValueError, KeyError):
         card = {}
-    text = "\n".join([str(result.get("output_error") or ""), str(result.get("error") or ""),
-                      _tail(card.get("err")), _tail(card.get("out"))])
-    if not _LIMIT.search(text):
+    errors = "\n".join([str(result.get("output_error") or ""), str(result.get("error") or "")])
+    output = "\n".join([_tail(card.get("err")), _tail(card.get("out"))])
+    if not (_LIMIT.search(errors) or _LIMIT_OUTPUT.search(output)):
         return None
+    text = errors + "\n" + output
     reset = _RESET_EPOCH.search(text)
     return max(60.0, float(reset.group(1)) - now + 60) if reset else float(RETRY_WAIT_S)
 

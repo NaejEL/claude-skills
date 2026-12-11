@@ -1,15 +1,15 @@
 {
-  "core_version": "4.1.13",
+  "core_version": "4.1.14",
   "repo": {
-    "commit": "0475e84e3e4812eb96e64c3a2cf9d94f904c4c65",
-    "describe": "3.0.14",
+    "commit": "6623ca56e0fcd2042730970f4630b61c8df1ba1f",
+    "describe": "3.0.15",
     "dirty": true
   },
-  "entry": "13591691e84cb5e724794a4865a133646f8c4271f4707b146741184f672902fd",
+  "entry": "b7ce43789934b8a45b6ae234bc793536f22d746f62caddaeb5a91e4b2d49760a",
   "files": {
     "STAMP.md": "5f8cf7bbbb0ad66444cef1743d8b145bcb7f77941034309811852aafdd6fe7be",
     "harness.py": "6bf9f2879ebbc0e1f7d36f1094157eb1c0a3885b6ae81fbe4340f877143ddc43",
-    "hcore/__init__.py": "d9e595d9bf6e82b49deeb04a18ebdca81950e91f9ad1b2f330f0ab958129a1ff",
+    "hcore/__init__.py": "1adf2b282922ae4c7616723cb1ed6a106a28731e2933acce24a8d307e1d67a3f",
     "hcore/aliases.py": "8fdfa3b2dec6d306f93b80e0fe771db45643a8fb7d3227c59cabd8c4b28de10c",
     "hcore/audit.py": "c0342384fcb170899986b19616cc85ad7a573e20e54cc4c982d7d4dc43413ec7",
     "hcore/automerge.py": "b64df7e2df1ef6823e8d78f5b453203c75da11530b894c60aa4f572135bad22e",
@@ -44,7 +44,7 @@
     "hcore/prioritize.py": "df978130685ec492f8f5d0500395d7d9295fb5616a5dd6ae0674f2739978f3a1",
     "hcore/proc.py": "668527b45b409ce5d1040ae6c0f4039ba6c5d1a8f237425098e10458efb9625d",
     "hcore/profiles.py": "34c7ba0e49f8a6240ff112d0e9894d160b60e3710d74ee6af72a2e06757fe2e3",
-    "hcore/queue.py": "82f8b6d5af2053c433892531962a582810977df9d8fa0979351a69efa1adc44c",
+    "hcore/queue.py": "05d393168b10fc6cd35645dc90fca020091de7903e35b1ac118c4c95fc480f97",
     "hcore/quiet.py": "12e38afe890c75a80daf818205faf40318b44cdc131d793d35eff707250e04f7",
     "hcore/registry.py": "549a41ff5997b9861e2efc4a5e37da526afc6cb5a018097f5b15ec57434497f2",
     "hcore/relaunch.py": "4bee5ab3021628acefa8fc14a1e04c9460728cb422e80c4d7508d9eedfddc88d",
@@ -65,7 +65,7 @@
     "hcore/verdicts.py": "cb5e559959df95a2612ce7b6247796430d512f23dc5afd1e181c447a0029af91",
     "hcore/version.py": "0d0b0661ca6cf13c14ff77b812d933d6d4165c4ec159cf9abdb5bfd384a304f0",
     "hcore/worktrees.py": "f114ab9563ecc4325d0409f228629960d69c21cc13d90d49f8217e944afebf65",
-    "history.json": "5ef54b2bc824a10cdc420b5484ae1057fd288bdb07a028435f9ed3b34e2dc5c6",
+    "history.json": "df659971dad50004842c724e835b12e90ba2c52b4bdeea9007ccefdf488b233b",
     "hooks/hook.py": "2e9a724c0bd4fe0203bfa43c08c2eefaf68b92bb155c61634e7ed17e2f0270b1",
     "profiles/SCHEMA.md": "6149a7e6a97f51ff5b647c2755c2a1772782237818113b6056e18fb3fc5b1d48",
     "profiles/research/install.md": "4ad6b5aa964d2df1b8c1aad541780cf3b2ac6aa840a8df2739f60052c412446c",
@@ -171,7 +171,7 @@
     "tests/test_prioritize.py": "5a3bb0c1702167b5ecb75e29bd8c3b7574063cad521ef673c308b522ea54419f",
     "tests/test_profiles.py": "86adccfb01eacbe0dcac3332db4933044697c04b4f5db1db5ab842a8354eb2ff",
     "tests/test_project_registry.py": "9727df2210e0901f4dab2f64a1aec8cf3943696f4426886fbdbfd7dea073e2c4",
-    "tests/test_queue.py": "6094a50fecfa8b7dd1eca146aa12d10e87acc208f1b3f7bb996ecb94e9775be0",
+    "tests/test_queue.py": "8a2c13041628534e3e05b7264b2b25ffdb851933300f654ff3abc748195a97ba",
     "tests/test_quiet.py": "af058a9363e55406dff6d4cb72be0a11070b7864900c2aca7e0ed4bcb9a94e25",
     "tests/test_registry.py": "ea23c2ed36fe36d5bc995a359ce6be386de67afb67a83499c3822c12766dab71",
     "tests/test_relaunch.py": "0d9b11aeb0bc800314b8e6a3866b584ba14f355cadc4a81187474f5369da40a4",
@@ -194,7 +194,7 @@
     "tests/test_upgrade_gates.py": "998a52d288a23ed747ca228a349834d6cfc9c5c8143140a812b7c717490f5f40",
     "tests/test_upgrade_phase2_real.py": "ff454b80679ff22b95e0d5df2017a01dc18d96c0d17cafd3302d93ca025cd458",
     "tests/test_verdicts.py": "8f93d218deb6085d9ad9d388950c9dbb4120f294d56c6a8fce90e7c596658d7c",
-    "tests/test_version.py": "24b6d9993414ac902f65ac6817addc1cc3a7ad96e7b8a6b5a66c640e5aad46f1",
+    "tests/test_version.py": "0d50dabe551e01bf2bb98cbd8d69dd3115144550415d50327848cb20f2ed3d71",
     "tests/test_worktrees.py": "b2b0722ca5fb764f16cf6bdc27bb47ad1dd61a5ec03700b69ef272a1a1fd364b",
     "tests/upgrade_fixtures.py": "128fd357fac9fe3bd061dc0ff3cfd6bf8ccc77c27333f3a563dd2570760f64ff"
   }

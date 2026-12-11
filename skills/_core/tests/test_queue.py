@@ -177,6 +177,24 @@ class RunTest(helpers.TempDirCase):
         self.assertIn("usage limit", waiting[0]["reason"])
         self.assertGreater(waiting[0]["until"], time.time())
 
+    def test_30_a_real_failure_that_mentions_a_rate_limit_is_not_waited_out(self):
+        """Issue #30: a test log or a spec about rate limiting ("429", "rate limit") in the child's output is a real
+        failure; only the child's error fields or the CLI's own wording mean a usage limit."""
+        from hcore import chain
+        chain_id = "c-test"
+        out_file, err_file = self.tmp / "child.out", self.tmp / "child.err"
+        out_file.write_text("FAILED test_rate_limit: expected 429, got 200 (overloaded)\n", encoding="utf-8")
+        err_file.write_text("", encoding="utf-8")
+        card = chain.card_path(self.tmp, chain_id)
+        card.parent.mkdir(parents=True, exist_ok=True)
+        card.write_text(json.dumps({"out": str(out_file), "err": str(err_file)}), encoding="utf-8")
+        now = time.time()
+        self.assertIsNone(queue_mod.transient(self.tmp, {"id": chain_id}, now))
+        out_file.write_text("Claude AI usage limit reached|%d\n" % int(now + 600), encoding="utf-8")
+        self.assertGreater(queue_mod.transient(self.tmp, {"id": chain_id}, now), 600)
+        self.assertEqual(queue_mod.transient(self.tmp, {"id": "none", "error": "overloaded"}, now),
+                         queue_mod.RETRY_WAIT_S)
+
     def test_30_work_cut_in_the_middle_is_stashed_then_the_spec_retried(self):
         """Issue #30: a limit in the middle of a cycle leaves a dirty tree: kept in a named stash, then retried."""
         work, _ = phase4.project(self.tmp, {"SPEC-solo.md": phase4.spec_text("APPROUVEE", "Solo")})

@@ -86,8 +86,8 @@ class VersionTest(helpers.TempDirCase):
         self.assertEqual(lag(side, head=head)["status"], "diverged")
 
     def test_vs04_core_version_is_3(self):
-        """VS-04: CORE_VERSION = 4.1.13 (Phases 4 and 5, then SC-09, DT-05, HK-07, SP-20, RD-08, M4, PR #5 review, factory task label, default models, 4.0.1 hook form, runs active, PR #27 review, cycle permissions, history entries, "Depends on: none", unattended cycle stops, unattended queue)."""
-        self.assertEqual(CORE_VERSION, "4.1.13")
+        """VS-04: CORE_VERSION = 4.1.14 (Phases 4 and 5, then SC-09, DT-05, HK-07, SP-20, RD-08, M4, PR #5 review, factory task label, default models, 4.0.1 hook form, runs active, PR #27 review, cycle permissions, history entries, "Depends on: none", unattended cycle stops, unattended queue, PR #38 review)."""
+        self.assertEqual(CORE_VERSION, "4.1.14")
 
 
 if __name__ == "__main__":
