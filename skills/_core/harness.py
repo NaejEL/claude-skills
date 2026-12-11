@@ -824,7 +824,9 @@ def cmd_fr_start(args: argparse.Namespace) -> int:
     if run_options["carry_over"] and state["dirty_at_start"]:
         # Issue #37: a batch resume hands the previous attempt's work on this spec to the new cycle as its
         # starting point: not "dirty at start" (the delivery may commit it), and seen whole by `git diff`.
-        carried = [line[3:] for line in Runner(cwd=str(root))(["git", "status", "--porcelain"]).out.splitlines()]
+        # The spec itself, transferred uncommitted into a fresh worktree, is this cycle's input, not carried work.
+        status = Runner(cwd=str(root))(["git", "status", "--porcelain", "-uall"]).out.splitlines()
+        carried = [line[3:] for line in status if line[3:] != state.get("spec")]
         state.update(dirty_at_start=False, untracked_at_start=[], carried_over=carried)
     run = runs.create(root, args.orchestrator, state)
     policy = _note_autonomy(run, root, flag)

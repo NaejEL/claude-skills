@@ -176,16 +176,16 @@ class Batch:
             slug = chain.slug_of(spec)
             with self.git_lock:
                 prior = self.info[spec].get("worktree")
-                reused = bool(prior and Path(prior).is_dir())
-                if reused:                                   # resume: the worktree of the previous attempt is reused
+                if prior and Path(prior).is_dir():           # resume: the worktree of the previous attempt is reused
                     entry = {"path": prior, "branch": self.info[spec].get("branch")}
                 else:
                     entry = worktrees.create(self.run, self.root, slug, self.target, spec, "factory-batch",
                                              runs.display(self.journal_path))
                 moved = worktrees.transfer_spec(self.run, self.root, Path(entry["path"]), spec, self.target)
             self.set(spec, "building", worktree=entry["path"], branch=entry["branch"], transfer=moved)
-            # a fresh worktree is dirty only from the transferred spec: no previous attempt to carry over
-            dirty = reused and self.run(["git", "-C", entry["path"], "status", "--porcelain"]).out.strip()
+            # the tree's uncommitted state is the cycle's own: a resume's leftover work, or the transferred spec of a
+            # fresh worktree (factory-run start never reports the spec itself as carried over)
+            dirty = self.run(["git", "-C", entry["path"], "status", "--porcelain"]).out.strip()
             carry = " --carry-over" if dirty else ""
             result = self.child("factory-run", "%s --deliver-only --autonomy %s%s" % (spec, self.policy, carry),
                                 Path(entry["path"]), spec)

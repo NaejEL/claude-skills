@@ -1,5 +1,5 @@
 ---
-# harness: claude-skills 3.0.17 (core 4.1.16)
+# harness: claude-skills 3.0.18 (core 4.1.17)
 # >>> harness.frontmatter >>>
 name: factory-run
 description: "Runs one cycle of the software factory (Planner → human gate on the spec → Builder → Verifier with a fix loop) on a need or an approved spec."

@@ -146,17 +146,6 @@ class RunTest(helpers.TempDirCase):
         self.assertIn("--carry-over", resumed["args"])      # the previous attempt's work is the starting point
         self.assertIn("partial.txt", helpers.git(Path(wt), "show", "--stat", "HEAD"))   # and it was delivered
 
-    def test_issue37_a_first_build_with_a_transferred_spec_carries_nothing_over(self):
-        """Issue #37: a fresh worktree is dirty only from the transferred spec: no previous attempt to carry over."""
-        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A")})
-        phase4.write_spec(work, "SPEC-a.md", phase4.spec_text("APPROUVEE", "A, edited"))
-        helpers.git(work, "commit", "-q", "-am", "edit the spec, not pushed")      # differs from origin: transferred
-        phase4.scenario(self.tmp, {"*": {"action": "open"}})
-        res = self.run_batch(work, "specs/*.md")
-        calls = [c for c in phase4.claude_calls(self.tmp) if c["skill"] == "factory-run"]
-        self.assertTrue(calls, res.stdout + res.stderr)
-        self.assertNotIn("--carry-over", calls[0]["args"])
-
     def test_issue37_carry_over_makes_the_previous_work_the_cycle_s_own(self):
         """Issue #37: `factory-run start --carry-over` on a dirty tree: not dirty at start (deliverable), paths listed."""
         helpers.init_repo(self.tmp)
@@ -171,6 +160,13 @@ class RunTest(helpers.TempDirCase):
             data = json.loads(res.stdout)
             self.assertEqual(data["dirty_at_start"], dirty, extra)
             self.assertEqual("partial.txt" in (data.get("carried_over") or []), not dirty)
+        # a fresh worktree dirty only from its transferred spec: deliverable, and nothing reported as carried over
+        (self.tmp / "partial.txt").unlink()
+        (self.tmp / ".git" / "info" / "exclude").write_text(".harness/\n", encoding="utf-8")    # as in a worktree
+        phase4.write_spec(self.tmp, "SPEC-a.md", phase4.spec_text("APPROUVEE", "A, edited"))
+        src = helpers.write_output(self.tmp, "factory-run-arguments.txt", "specs/SPEC-a.md --carry-over")
+        data = json.loads(helpers.harness(["factory-run", "start", "--arguments-file", src], self.tmp).stdout)
+        self.assertEqual((data["dirty_at_start"], data.get("carried_over")), (False, None))
 
     def test_fb06_resume_reevaluates_a_spec_recorded_ineligible(self):
         """FB-06: a spec recorded `ineligible` may have become eligible: --resume looks at it again and builds it."""
