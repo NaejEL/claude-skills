@@ -17,7 +17,7 @@
 #
 # Unattended long runs (issue #30):
 # - `check` lists every wall at once before a run: policy, factory, clean tree,
-#   claude and gh, billing variables, missing permissions, nothing to run, specs
+#   claude and gh, billing variables, nothing to run, specs not approved, specs
 #   that will stop at "verified" (manual `Delivered when:`) and the specs that
 #   depend on them, a live cycle in the same tree.
 # - A failed spec no longer stops the queue: its dependents stay ineligible, the
@@ -38,7 +38,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
 
-from . import chain, journal, perms, runs, specfile, stops, stuck, worktrees
+from . import chain, journal, runs, specfile, stops, stuck, worktrees
 from .proc import Result
 
 Run = Callable[..., Result]
@@ -448,13 +448,6 @@ def check(run: Run, root: Path, target: str, policy: str, home: Optional[Path] =
     if not run(["gh", "auth", "status"]).ok:
         blocking.append("gh is not authenticated: the children cannot open or merge their PRs (gh auth login)")
     try:
-        gap = perms.missing(root, home)
-    except Exception:          # noqa: BLE001 - a warning never blocks the check
-        gap = []
-    if gap:
-        warnings.append("Bash rules no permissions.allow rule covers: %s (harness.py permissions grant --root .)"
-                        % ", ".join(gap))
-    try:
         live = [a for a in stuck.active(run, root) if a.get("main") and not a.get("stale") and not a.get("unreadable")]
     except Exception:          # noqa: BLE001
         live = []
@@ -467,6 +460,10 @@ def check(run: Run, root: Path, target: str, policy: str, home: Optional[Path] =
     names = [r["file"] for r in planned]
     if not planned:
         blocking.append("nothing to run: no spec is approved and ready (see `left`)")
+    unapproved = [r["file"] for r in planned if not r.get("approved")]
+    if unapproved:
+        warnings.append("%d of the %d specs to run are not approved (Status: APPROVED): the auto policy builds and "
+                        "merges them as written: %s" % (len(unapproved), len(planned), ", ".join(unapproved)))
     for r in planned:
         if r.get("delivered_when"):
             waiting = [d["file"] for d in listing["specs"] if r["file"] in (d.get("resolved") or [])]
