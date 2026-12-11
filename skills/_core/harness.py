@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -2109,7 +2110,8 @@ def cmd_queue_next(args: argparse.Namespace) -> int:
     run_cmd = Runner(cwd=str(root))
     listing = queue_mod.scan(run_cmd, root, _target_of(root, args.target), fetch=not args.no_fetch)
     skip = {Path(s).name for s in (args.attempted or "").split(";") if s.strip()}
-    emit({"next": queue_mod.next_spec(listing, skip), "left": queue_mod.leftovers(listing, skip)})
+    emit({"next": queue_mod.next_spec(listing, skip, args.include_proposed),
+          "left": queue_mod.leftovers(listing, skip, args.include_proposed)})
     return 0
 
 
@@ -2117,12 +2119,53 @@ def cmd_queue_run(args: argparse.Namespace) -> int:
     root = Path(args.root)
     run_cmd = Runner(cwd=str(root))
     policy = _policy(root, args.autonomy)[0]
+    target = _target_of(root, args.target)
+    report = queue_mod.check(run_cmd, root, target, policy, args.include_proposed)
+    if not report["ok"]:
+        _stop(root, "factory-queue", "gate", "the queue cannot run unattended: %s" % "; ".join(report["blocking"]),
+              {"items": report["blocking"] + ["(warning) " + w for w in report["warnings"]]})
+    if args.detach:
+        emit(dict(_detach_queue(root, target, policy, args.only, args.include_proposed), check=report))
+        return 0
     holder: Dict[str, Path] = {}
     try:
-        emit(queue_mod.run_queue(root, _target_of(root, args.target), (args.only or "").split(";") if args.only else None,
-                                 policy, run_cmd, on_run=lambda p: holder.__setitem__("run", p)))
+        emit(queue_mod.run_queue(root, target, (args.only or "").split(";") if args.only else None,
+                                 policy, run_cmd, on_run=lambda p: holder.__setitem__("run", p), sleep=_sleeper(),
+                                 include_proposed=args.include_proposed))
     except stops.StopRequest as exc:
         _stop_request(exc, root, "factory-queue", holder.get("run"))
+    return 0
+
+
+def _detach_queue(root: Path, target: str, policy: str, only: Optional[str], include_proposed: bool) -> Dict[str, Any]:
+    """Issue #30: the queue run in its own session, so it survives the conversation that started it."""
+    folder = root / runs.RUNS_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    log = folder / ("factory-queue-detached-%s.log" % time.strftime("%Y%m%d-%H%M%S"))
+    argv = [sys.executable, "-B", str(HERE / "harness.py"), "queue", "run", "--root", str(root.resolve()),
+            "--target", target, "--autonomy", policy] + (["--only", only] if only else []) \
+        + (["--include-proposed"] if include_proposed else [])
+    kwargs: Dict[str, Any] = {"cwd": str(root), "stdin": subprocess.DEVNULL}
+    if os.name == "nt":
+        kwargs["creationflags"] = 0x00000200 | 0x00000008   # CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS
+    else:
+        kwargs["start_new_session"] = True
+    with open(log, "wb") as out:
+        child = subprocess.Popen(argv, stdout=out, stderr=subprocess.STDOUT, **kwargs)
+    return {"detached": True, "pid": child.pid, "log": stops.rel(root, log),
+            "status": "harness.py queue status --root .", "note": "the queue runs on its own; this session may end"}
+
+
+def cmd_queue_check(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    emit(queue_mod.check(Runner(cwd=str(root)), root, _target_of(root, args.target), _policy(root, args.autonomy)[0],
+                         args.include_proposed))
+    return 0
+
+
+def cmd_queue_status(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    emit(queue_mod.status(Runner(cwd=str(root)), root, _target_of(root, args.target)))
     return 0
 
 
@@ -2157,7 +2200,8 @@ def cmd_batch_run(args: argparse.Namespace) -> int:
     holder: Dict[str, Path] = {}
     try:
         emit(batch.run_batch(root, args.globs, parallel, _target_of(root, args.target), policy, run_cmd,
-                             resume=args.resume, on_run=lambda p: holder.__setitem__("run", p)))
+                             resume=args.resume, on_run=lambda p: holder.__setitem__("run", p),
+                             include_proposed=args.include_proposed))
     except batch.BatchUsage as exc:
         raise Usage(str(exc))
     except stops.StopRequest as exc:
@@ -2688,17 +2732,24 @@ def build_parser() -> argparse.ArgumentParser:
     q.set_defaults(func=cmd_chain_exec)
     p = sub.add_parser("queue", help="the spec queue (FQ-01 to FQ-10)")
     qsub = p.add_subparsers(dest="queuecmd", required=True)
-    for name, func in (("list", cmd_queue_list), ("next", cmd_queue_next), ("run", cmd_queue_run)):
+    for name, func in (("list", cmd_queue_list), ("next", cmd_queue_next), ("run", cmd_queue_run),
+                       ("check", cmd_queue_check), ("status", cmd_queue_status)):
         q = qsub.add_parser(name)
         q.add_argument("--root", default=".")
         q.add_argument("--target", default=None)
-        if name != "run":
+        if name in ("list", "next"):
             q.add_argument("--no-fetch", action="store_true")
         if name == "next":
             q.add_argument("--attempted", default=None, help="a;b: specs already attempted")
+        if name in ("run", "check"):
+            q.add_argument("--autonomy", default=None)
+        if name in ("run", "check", "next"):
+            q.add_argument("--include-proposed", action="store_true",
+                           help="also build the PROPOSED specs (by default only `Status: APPROVED` ones run)")
         if name == "run":
             q.add_argument("--only", default=None, help="a;b")
-            q.add_argument("--autonomy", default=None)
+            q.add_argument("--detach", action="store_true",
+                           help="issue #30: run in its own session (survives this one); follow with `queue status`")
         q.set_defaults(func=func)
     p = sub.add_parser("worktree", help="worktrees of the harness (WT-01 to WT-09)")
     wsub = p.add_subparsers(dest="wcmd", required=True)
@@ -2731,6 +2782,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--target", default=None)
     q.add_argument("--autonomy", default=None)
     q.add_argument("--resume", default=None)
+    q.add_argument("--include-proposed", action="store_true",
+                   help="also build the PROPOSED specs (by default only `Status: APPROVED` ones run)")
     q.set_defaults(func=cmd_batch_run)
     p = sub.add_parser("hooks", help="Claude Code hooks (HK-02)")
     hsub = p.add_subparsers(dest="hookscmd", required=True)
