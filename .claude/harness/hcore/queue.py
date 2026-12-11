@@ -441,7 +441,8 @@ def will_run(listing: Dict[str, Any], include_proposed: bool = False) -> List[Di
     return [rows[f] for f in chosen]
 
 
-def check(run: Run, root: Path, target: str, policy: str, include_proposed: bool = False) -> Dict[str, Any]:
+def check(run: Run, root: Path, target: str, policy: str, include_proposed: bool = False,
+          only: Optional[List[str]] = None) -> Dict[str, Any]:
     """Every wall of an unattended run, listed at once (blocking ones and warnings)."""
     root = Path(root)
     blocking: List[str] = []
@@ -469,7 +470,8 @@ def check(run: Run, root: Path, target: str, policy: str, include_proposed: bool
                         % (entry.get("skill"), entry.get("session") or "project"))
     listing = scan(run, root, target)
     warnings += listing.get("warnings") or []
-    planned = will_run(listing, include_proposed)
+    wanted = {Path(o).name for o in only or [] if o.strip()}
+    planned = [r for r in will_run(listing, include_proposed) if not wanted or r["file"] in wanted]
     names = [r["file"] for r in planned]
     if not planned:
         held = [r["file"] for r in listing["specs"] if r["status"] in (PROPOSED, READY) and not r.get("approved")]
@@ -524,4 +526,6 @@ def status(run: Run, root: Path, target: str, now: Optional[float] = None) -> Di
     return {"run": runs.display(path), "state": word, "pid": state.get("pid"), "done": done, "failed": failed,
             "current": current if word == "running" else None,
             "stop": stopped.get("path") if stopped else None,
-            "left": leftovers(scan(run, root, target, fetch=False), set(done), bool(state.get("include_proposed")))}
+            "left": [x for x in leftovers(scan(run, root, target, fetch=False), set(done),
+                                          bool(state.get("include_proposed")))
+                     if x["file"] not in {f["file"] for f in failed}]}

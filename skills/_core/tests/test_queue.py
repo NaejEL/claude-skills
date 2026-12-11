@@ -225,6 +225,7 @@ class RunTest(helpers.TempDirCase):
         status = queue_mod.status(Runner(cwd=str(work)), work, "main")
         self.assertEqual((status["state"], status["done"], [f["file"] for f in status["failed"]]),
                          ("finished with failures", ["SPEC-solo.md"], ["SPEC-dep-a.md"]))
+        self.assertNotIn("SPEC-dep-a.md", [x["file"] for x in status["left"]])    # reported once, with its reason
 
     def test_30_three_failures_in_a_row_stop_the_queue(self):
         """Issue #30: a systemic failure does not burn the whole queue."""
@@ -256,6 +257,9 @@ class RunTest(helpers.TempDirCase):
         d = out(self, res)
         self.assertTrue(d["ok"], d)
         self.assertEqual(d["will_run"], ["SPEC-device.md"])
+        only = out(self, helpers.harness(["queue", "check", "--root", str(work), "--target", "main", "--autonomy",
+                                          "auto", "--only", "SPEC-after.md"], work, env=self.env()))
+        self.assertEqual(only["will_run"], [])          # --only narrows the plan: SPEC-after waits for SPEC-device
         self.assertTrue(any("SPEC-device.md will stop at" in w and "SPEC-after.md will not run" in w
                             for w in d["warnings"]), d["warnings"])
         (self.tmp / "empty").mkdir()

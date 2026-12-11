@@ -19,7 +19,7 @@ Python code (standard library, ≥ 3.9) in `${CLAUDE_SKILL_DIR}/../_core/`: **FQ
 
 ## Check (`check`)
 
-`K queue check --root . [--target <branch>] --autonomy auto [--include-proposed]` returns `ok`, `blocking` (policy, factory missing, dirty tree, `claude` or `gh` unusable, billing variables, nothing to run), `warnings` (a spec that will stop at "verified" because of its manual `Delivered when:` and the specs it holds back; a live cycle in this same tree) and `will_run`, the specs the run will reach in order. Show **all** of it at once, never one wall at a time.
+`K queue check --root . [--target <branch>] [--only "a;b"] --autonomy auto [--include-proposed]` returns `ok`, `blocking` (policy, factory missing, dirty tree, `claude` or `gh` unusable, billing variables, nothing to run), `warnings` (a spec that will stop at "verified" because of its manual `Delivered when:` and the specs it holds back; a live cycle in this same tree) and `will_run`, the specs the run will reach in order. Show **all** of it at once, never one wall at a time.
 
 ## Run (`run`)
 

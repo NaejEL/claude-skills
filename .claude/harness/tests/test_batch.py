@@ -121,6 +121,65 @@ class RunTest(helpers.TempDirCase):
         self.assertEqual(d["status"]["specs/SPEC-a.md"], "open")
         self.assertEqual(len([c for c in phase4.claude_calls(self.tmp) if c["skill"] == "factory-run"]), 2)
 
+    def test_issue37_a_cycle_without_its_delivery_commit_fails_instead_of_a_rebase_conflict(self):
+        """Issue #37: an approved child that committed nothing is a failed spec, never shipped nor a conflict."""
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A")})
+        phase4.scenario(self.tmp, {"*": {"action": "nodeliver"}})
+        res = self.run_batch(work, "specs/*.md")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("ended without its delivery commit", res.stderr)
+        self.assertNotIn("conflict", res.stderr)
+        self.assertEqual([c["skill"] for c in phase4.claude_calls(self.tmp)], ["factory-run"])
+
+    def test_issue37_resume_carries_the_previous_attempt_over_and_delivers_it(self):
+        """Issue #37: the reused worktree's leftover work is the new cycle's starting point, committed by its delivery."""
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A")})
+        phase4.scenario(self.tmp, {"*": {"action": "fail", "partial": True}})
+        self.assertEqual(self.run_batch(work, "specs/*.md").returncode, 1)
+        journal_path = sorted((work / ".harness" / "runs").glob("factory-batch-*.jsonl"))[0]
+        wt = runs.load_state(journal_path)["info"]["specs/SPEC-a.md"]["worktree"]
+        self.assertTrue((Path(wt) / "partial.txt").exists())
+        phase4.scenario(self.tmp, {"*": {"action": "open"}})
+        d = out(self, self.run_batch(work, "--resume", journal_path.name[len("factory-batch-"):-len(".jsonl")]))
+        self.assertEqual(d["status"]["specs/SPEC-a.md"], "open")
+        resumed = [c for c in phase4.claude_calls(self.tmp) if c["skill"] == "factory-run"][-1]
+        self.assertIn("--carry-over", resumed["args"])      # the previous attempt's work is the starting point
+        self.assertIn("partial.txt", helpers.git(Path(wt), "show", "--stat", "HEAD"))   # and it was delivered
+
+    def test_issue37_a_first_build_with_a_transferred_spec_is_started_with_carry_over(self):
+        """Issue #37: a fresh worktree dirty only from its transferred spec: without --carry-over, the cycle would
+        start "dirty at start" and its delivery would be refused."""
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A")})
+        phase4.write_spec(work, "SPEC-a.md", phase4.spec_text("APPROUVEE", "A, edited"))
+        helpers.git(work, "commit", "-q", "-am", "edit the spec, not pushed")      # differs from origin: transferred
+        phase4.scenario(self.tmp, {"*": {"action": "open"}})
+        res = self.run_batch(work, "specs/*.md")
+        calls = [c for c in phase4.claude_calls(self.tmp) if c["skill"] == "factory-run"]
+        self.assertTrue(calls, res.stdout + res.stderr)
+        self.assertIn("--carry-over", calls[0]["args"])
+
+    def test_issue37_carry_over_makes_the_previous_work_the_cycle_s_own(self):
+        """Issue #37: `factory-run start --carry-over` on a dirty tree: not dirty at start (deliverable), paths listed."""
+        helpers.init_repo(self.tmp)
+        phase4.write_spec(self.tmp, "SPEC-a.md", phase4.spec_text("APPROUVEE", "A"))
+        helpers.git(self.tmp, "add", "-A")
+        helpers.git(self.tmp, "commit", "-q", "-m", "spec")
+        (self.tmp / "partial.txt").write_text("half done\n", encoding="utf-8")
+        for extra, dirty in (("", True), (" --carry-over", False)):
+            src = helpers.write_output(self.tmp, "factory-run-arguments.txt", "specs/SPEC-a.md" + extra)
+            res = helpers.harness(["factory-run", "start", "--arguments-file", src], self.tmp)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            data = json.loads(res.stdout)
+            self.assertEqual(data["dirty_at_start"], dirty, extra)
+            self.assertEqual("partial.txt" in (data.get("carried_over") or []), not dirty)
+        # a fresh worktree dirty only from its transferred spec: deliverable, and nothing reported as carried over
+        (self.tmp / "partial.txt").unlink()
+        (self.tmp / ".git" / "info" / "exclude").write_text(".harness/\n", encoding="utf-8")    # as in a worktree
+        phase4.write_spec(self.tmp, "SPEC-a.md", phase4.spec_text("APPROUVEE", "A, edited"))
+        src = helpers.write_output(self.tmp, "factory-run-arguments.txt", "specs/SPEC-a.md --carry-over")
+        data = json.loads(helpers.harness(["factory-run", "start", "--arguments-file", src], self.tmp).stdout)
+        self.assertEqual((data["dirty_at_start"], data.get("carried_over")), (False, None))
+
     def test_fb06_resume_reevaluates_a_spec_recorded_ineligible(self):
         """FB-06: a spec recorded `ineligible` may have become eligible: --resume looks at it again and builds it."""
         work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A")})

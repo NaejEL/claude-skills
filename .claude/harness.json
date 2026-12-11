@@ -10,12 +10,12 @@
   ],
   "skills": {
     "software-factory": {
-      "repo_commit": "6623ca56e0fcd2042730970f4630b61c8df1ba1f",
-      "repo_describe": "3.0.15",
+      "repo_commit": "27ce296c1bf54e2bb61b5e91c447aff607a7fb1e",
+      "repo_describe": "3.0.19",
       "repo_dirty": true,
-      "core_version": "4.1.14",
+      "core_version": "4.1.18",
       "installed_at": "2026-11-01T17:33:07+01:00",
-      "updated_at": "2026-12-11T19:48:27+01:00",
+      "updated_at": "2026-12-11T20:20:42+01:00",
       "options": {
         "stacks": [],
         "interpreter": "py -3",
@@ -58,7 +58,7 @@
           "kind": "generated",
           "blocks": {
             "harness.frontmatter": "cd4e9561b47ff6e20a603c8981c7bf9c8c8a3859b82fe21ef3eb7a063f107100",
-            "harness.profile.software": "754e42c4840a9e06223d19b7023260b3cb7b6b648ce35afeb825e7bc24a13d1c"
+            "harness.profile.software": "66d035e67d08d0d66fb17dca34729b3b2d6cd2b7896e8e081ff3c44fe62ecbd8"
           }
         },
         ".gitignore": {
@@ -130,6 +130,36 @@
         {
           "path": ".harness/runs/ship-pr-20261211-194424.registry.jsonl",
           "sha256": "3c99500afc54c1d05edaf57737a3bc7708f5b49692f7f3c054a079b9a1f9deb6"
+        }
+      ]
+    },
+    {
+      "id": "run-registries",
+      "at": "2026-12-11T20:12:28+01:00",
+      "sources": [
+        {
+          "path": ".harness/runs/ship-pr-20261211-200750.registry.jsonl",
+          "sha256": "11c39fa7d6dd9be270a0b12bc145202f6919aaf6c4631077c11c5dd10ed36e4a"
+        }
+      ]
+    },
+    {
+      "id": "run-registries",
+      "at": "2026-12-11T20:17:11+01:00",
+      "sources": [
+        {
+          "path": ".harness/runs/ship-pr-20261211-200750.registry.jsonl",
+          "sha256": "e340488ae9e6ab4b6d85693bfc708267459faed269f2dadd767072154df3b37c"
+        }
+      ]
+    },
+    {
+      "id": "run-registries",
+      "at": "2026-12-11T20:20:42+01:00",
+      "sources": [
+        {
+          "path": ".harness/runs/ship-pr-20261211-200750.registry.jsonl",
+          "sha256": "dbbef08759f95d86071bd62378b14149d6249f7ef0c97cf02b43d651cba10a65"
         }
       ]
     }
