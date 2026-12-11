@@ -146,6 +146,18 @@ class RunTest(helpers.TempDirCase):
         self.assertIn("--carry-over", resumed["args"])      # the previous attempt's work is the starting point
         self.assertIn("partial.txt", helpers.git(Path(wt), "show", "--stat", "HEAD"))   # and it was delivered
 
+    def test_issue37_a_first_build_with_a_transferred_spec_is_started_with_carry_over(self):
+        """Issue #37: a fresh worktree dirty only from its transferred spec: without --carry-over, the cycle would
+        start "dirty at start" and its delivery would be refused."""
+        work = self.project({"SPEC-a.md": phase4.spec_text("APPROUVEE", "A")})
+        phase4.write_spec(work, "SPEC-a.md", phase4.spec_text("APPROUVEE", "A, edited"))
+        helpers.git(work, "commit", "-q", "-am", "edit the spec, not pushed")      # differs from origin: transferred
+        phase4.scenario(self.tmp, {"*": {"action": "open"}})
+        res = self.run_batch(work, "specs/*.md")
+        calls = [c for c in phase4.claude_calls(self.tmp) if c["skill"] == "factory-run"]
+        self.assertTrue(calls, res.stdout + res.stderr)
+        self.assertIn("--carry-over", calls[0]["args"])
+
     def test_issue37_carry_over_makes_the_previous_work_the_cycle_s_own(self):
         """Issue #37: `factory-run start --carry-over` on a dirty tree: not dirty at start (deliverable), paths listed."""
         helpers.init_repo(self.tmp)

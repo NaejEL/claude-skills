@@ -1,15 +1,15 @@
 {
-  "core_version": "4.1.17",
+  "core_version": "4.1.18",
   "repo": {
-    "commit": "a6e2ea8995268e3a62e0c6231a6bda77de4a5aeb",
-    "describe": "3.0.18",
+    "commit": "27ce296c1bf54e2bb61b5e91c447aff607a7fb1e",
+    "describe": "3.0.19",
     "dirty": true
   },
-  "entry": "cf55eee148d08a2b1fe95d21ea52ed6d947bb68fbbda3138fc8f2e52058b9b45",
+  "entry": "cf1344c0e5b95e0addeb430fc63bcb7ada84f828b41841c5a795422677a00c2e",
   "files": {
     "STAMP.md": "5f8cf7bbbb0ad66444cef1743d8b145bcb7f77941034309811852aafdd6fe7be",
     "harness.py": "ebe390da06524b05227b86187be54aaa895a26ecd23aed27d8f8cdeaaa711d11",
-    "hcore/__init__.py": "5296e4702cd0b089aaa63f591fdafef41bbdfdb28010e6b29e01fcef0c789f1d",
+    "hcore/__init__.py": "f0a1876b7e60b77e3e2c4bd9e0851ef6f5c17a5897b11bb34e1cdc6b616a82d9",
     "hcore/aliases.py": "8fdfa3b2dec6d306f93b80e0fe771db45643a8fb7d3227c59cabd8c4b28de10c",
     "hcore/audit.py": "c0342384fcb170899986b19616cc85ad7a573e20e54cc4c982d7d4dc43413ec7",
     "hcore/automerge.py": "b64df7e2df1ef6823e8d78f5b453203c75da11530b894c60aa4f572135bad22e",
@@ -65,7 +65,7 @@
     "hcore/verdicts.py": "cb5e559959df95a2612ce7b6247796430d512f23dc5afd1e181c447a0029af91",
     "hcore/version.py": "0d0b0661ca6cf13c14ff77b812d933d6d4165c4ec159cf9abdb5bfd384a304f0",
     "hcore/worktrees.py": "f114ab9563ecc4325d0409f228629960d69c21cc13d90d49f8217e944afebf65",
-    "history.json": "e2152a226780136d6da367b08d87dcf18e1f0a33faa2ef1b97ed3d3b262e6818",
+    "history.json": "dda12224c9fe1e602f68f4c0d2b40dd78e19a02d3a1129e4e9606c0fb355b381",
     "hooks/hook.py": "2e9a724c0bd4fe0203bfa43c08c2eefaf68b92bb155c61634e7ed17e2f0270b1",
     "profiles/SCHEMA.md": "6149a7e6a97f51ff5b647c2755c2a1772782237818113b6056e18fb3fc5b1d48",
     "profiles/research/install.md": "4ad6b5aa964d2df1b8c1aad541780cf3b2ac6aa840a8df2739f60052c412446c",
@@ -139,7 +139,7 @@
     "tests/test_automerge.py": "177dcc480cbdcf321fb88702c00d5dbded4c0cd337055d13aa5e085021e5887f",
     "tests/test_autonomy.py": "1ee7e76d294de730bc3f84ee93896a0571e040dd7241d07ba21783ac324a8c29",
     "tests/test_autoupgrade.py": "c449f03043c8c2b5c1e97f400fce30a75b801ca6c19959cf76299ea450237cb9",
-    "tests/test_batch.py": "981c28fc125270bafdefdb78f34bd3384c768435801ebdd441cc0e61b4853209",
+    "tests/test_batch.py": "976135d16b7f3b299ca8ccdace529a9b34433be2ca3498147b3652f3de304505",
     "tests/test_blocks.py": "5f9560b2e6b7eec5a3702aa6d606eeaccf2c4d2b520cd2d3bff5cf12cd688712",
     "tests/test_bs.py": "24596881f9bf04e91f180c95b582f3e6f7cd5e982f0433068ef251ae1ae15d82",
     "tests/test_budgets.py": "026bd2eb07ebea6041f3d52406ccde8cdfbd03d71a12bfc894076c45f9be2983",
@@ -194,7 +194,7 @@
     "tests/test_upgrade_gates.py": "998a52d288a23ed747ca228a349834d6cfc9c5c8143140a812b7c717490f5f40",
     "tests/test_upgrade_phase2_real.py": "ff454b80679ff22b95e0d5df2017a01dc18d96c0d17cafd3302d93ca025cd458",
     "tests/test_verdicts.py": "8f93d218deb6085d9ad9d388950c9dbb4120f294d56c6a8fce90e7c596658d7c",
-    "tests/test_version.py": "2326e65fe753c676cb50539f978ee7206e0dca66114ac6b81eaf9dbdf7e7fa59",
+    "tests/test_version.py": "12fd4e9aad5ae2b8363a7b629072c407549da528c0d3a7a27587229064f99096",
     "tests/test_worktrees.py": "b2b0722ca5fb764f16cf6bdc27bb47ad1dd61a5ec03700b69ef272a1a1fd364b",
     "tests/upgrade_fixtures.py": "128fd357fac9fe3bd061dc0ff3cfd6bf8ccc77c27333f3a563dd2570760f64ff"
   }
