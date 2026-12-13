@@ -114,6 +114,33 @@ def allowed_tools(root: Path, skill: str, chain: Optional[Dict[str, Any]] = None
 
 
 HARNESS_CLI = ".claude/harness/harness.py"
+# Q11 and issue #47: the regenerable artefacts of the code index (everything under .knowledge/ but the notes
+# and the shared config), rebuilt by `rgkb index` and never worth a stop or a manual merge.
+REGENERABLE = re.compile(r"^\.knowledge/(?!notes\.jsonl$|config\.json$)")
+
+
+def porcelain_paths(text: str) -> List[str]:
+    out = []
+    for line in text.splitlines():
+        if line.strip():
+            path = line[3:].split(" -> ")[-1].strip()
+            out.append(path[1:-1] if path.startswith('"') and path.endswith('"') else path)
+    return out
+
+
+def commit_knowledge(run_cmd, cwd: Optional[str] = None) -> List[str]:
+    """Issue #47: a tree dirty only from a reindex (a git hook after a rebase or a merge, the index of a new
+    worktree) gets its regenerable .knowledge/ files committed as `chore(knowledge): reindex`, so a delivered
+    cycle is never stopped as dirty. Any other change leaves the tree as it is. Returns the committed paths."""
+    git = ["git"] + (["-C", cwd] if cwd else [])
+    files = porcelain_paths(run_cmd(git + ["status", "--porcelain", "-uall"]).out)
+    if not files or not all(REGENERABLE.match(f) for f in files):
+        return []
+    if not run_cmd(git + ["add", "-A", "--", ".knowledge"]).ok:
+        return []
+    if not run_cmd(git + ["commit", "-m", "chore(knowledge): reindex"]).ok:
+        return []
+    return files
 SHIP_CORE_COMMANDS = ("ship-pr", "gate", "journal", "begin", "activate", "deactivate")
 _BASH_RULE = re.compile(r"^Bash\((?P<pattern>.+)\)$")
 

@@ -51,7 +51,7 @@ Parse `$ARGUMENTS`:
 
 ## Phase 1 — Preflight
 
-`K start --target <target> [--rounds N] [--themes "…"]` (SP-11) checks in order `gh` authentication, the GitHub remote, current branch ≠ target and the existence of `origin/<target>`, and stops at the first failure with its message: never continue on a red preflight. It adds `.harness/runs/` to `.git/info/exclude` if absent, opens the journal and the registry, and returns `run`, `themes`, `dirty` and `owner_repo`.
+`K start --target <target> [--rounds N] [--themes "…"]` (SP-11) checks in order `gh` authentication, the GitHub remote, current branch ≠ target and the existence of `origin/<target>`, and stops at the first failure with its message: never continue on a red preflight. It adds `.harness/runs/` to `.git/info/exclude` if absent, opens the journal and the registry, and returns `run`, `themes`, `dirty` and `owner_repo`. A tree dirty only from a reindex of the code index (regenerable `.knowledge/` files) is first committed as `chore(knowledge): reindex` (`knowledge_commit` lists them) and is not dirty.
 
 Then `H activate --run <run> --skill ship-pr --session "${CLAUDE_SESSION_ID}" --phase review` activates the scope hooks (HK-05: edits stay within the PR diff). At the end of the cycle — merge, PR left open, stop or failure — `H deactivate --run <run> --session "${CLAUDE_SESSION_ID}"`.
 
@@ -62,7 +62,7 @@ Then `H activate --run <run> --skill ship-pr --session "${CLAUDE_SESSION_ID}" --
 
 `K pr --run <run>` (SP-13) resumes the open PR from the current branch to the target. If there is none, it returns `log` and `stat`: derive the title (the intent of the change) and the body (summary + list of notable changes) from them, write the title (one line) to `.harness/runs/pr-title.txt` and the body to `.harness/runs/pr-body.md`, as is with the Write tool (never through stdin or the shell), then `K pr --run <run> --title-file .harness/runs/pr-title.txt --body-file .harness/runs/pr-body.md` creates the PR. The response carries `number`, `url`, `created`, `headRefOid` and the merge state (SP-14).
 
-If `conflicting` is true → gate `--id ship-pr.conflict`: **resolve now** (merge `origin/<target>` into the branch, resolve, commit, push) / **continue the review anyway** / **abandon**.
+If `conflicting` is true → first `K sync-target --run <run>` (issue #47): it merges `origin/<target>` into the branch, resolves the conflicts that only touch the regenerable `.knowledge/` files (target's side) and pushes; `result` `clean` or `resolved` → `K pr-state --run <run>` and go on. `result` `conflict` (it aborted the merge and lists `files`) → gate `--id ship-pr.conflict`: **resolve now** (merge `origin/<target>` into the branch, resolve, commit, push) / **continue the review anyway** / **abandon**.
 
 ## Phase 3 — Review loop (3 rounds maximum)
 
