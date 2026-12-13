@@ -83,5 +83,26 @@ class KnowledgeChurnTest(helpers.TempDirCase):
         self.assertEqual(helpers.git(self.work, "status", "--porcelain").strip(), "")
 
 
+    def test_a_failing_merge_commit_leaves_no_merge_in_progress(self):
+        """Review of PR #51: the index-only merge whose commit fails (a hook) is aborted, never left mid-merge."""
+        helpers.git(self.work, "checkout", "-q", "-b", "feat")
+        write(self.work / ".knowledge" / "files.jsonl", '{"branch": 1}\n')
+        helpers.git(self.work, "commit", "-q", "-am", "branch index")
+        before = helpers.git(self.work, "rev-parse", "HEAD").strip()
+        helpers.git(self.work, "checkout", "-q", "main")
+        write(self.work / ".knowledge" / "files.jsonl", '{"main": 1}\n')
+        helpers.git(self.work, "commit", "-q", "-am", "main index")
+        helpers.git(self.work, "push", "-q", "origin", "main")
+        helpers.git(self.work, "checkout", "-q", "feat")
+        hook = self.work / ".git" / "hooks" / "pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+        out = ghflow.merge_target(self.run_cmd, "main")
+        self.assertEqual(out["result"], "conflict")
+        self.assertIn("merge commit failed", out["error"])
+        self.assertEqual(helpers.git(self.work, "rev-parse", "HEAD").strip(), before)
+        self.assertFalse((self.work / ".git" / "MERGE_HEAD").exists())
+
 if __name__ == "__main__":
     unittest.main()
