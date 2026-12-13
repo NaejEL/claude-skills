@@ -76,8 +76,8 @@ RESUME = {
               "{child_command}"),
     "permission": (["An unattended cycle needed a command its allow list denies (see Why).",
                     "Add its form to `chain.allowed_tools` of .claude/harness.json (and to ci/factory.sh), or record "
-                    "the project's build and test commands (`params.build_command`, `params.test_command`) in a form "
-                    "the list already allows.",
+                    "the project's build and test commands (`build_command`, `test_command` of "
+                    "`skills.software-factory.params`, through `/software-factory --upgrade`) in a form the list already allows.",
                     "Run the command of the cycle again."],
                    "/factory-run {spec}"),
     "secret": (["The cycle tried to edit a secret file.", "Edit it yourself if it is wanted.",

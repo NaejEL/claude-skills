@@ -513,7 +513,7 @@ def command_walls(root: Path) -> List[str]:
     if not missing:
         return []
     allowed = chain.project_commands(root)
-    return ["no %s recorded in .claude/harness.json (params): the unattended agents must find the project's own, "
+    return ["no %s recorded in .claude/harness.json (skills.software-factory.params): the unattended agents must find the project's own, "
             "and only the forms of chain.allowed_tools run%s" % (" nor ".join(missing),
                                                                 ": %s" % ", ".join(allowed) if allowed else "")]
 

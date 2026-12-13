@@ -16,7 +16,7 @@ Second line of the reason.
 
 ## To resume
 1. An unattended cycle needed a command its allow list denies (see Why).
-2. Add its form to `chain.allowed_tools` of .claude/harness.json (and to ci/factory.sh), or record the project's build and test commands (`params.build_command`, `params.test_command`) in a form the list already allows.
+2. Add its form to `chain.allowed_tools` of .claude/harness.json (and to ci/factory.sh), or record the project's build and test commands (`build_command`, `test_command` of `skills.software-factory.params`, through `/software-factory --upgrade`) in a form the list already allows.
 3. Run the command of the cycle again.
 
 ## Command

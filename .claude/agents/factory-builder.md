@@ -1,5 +1,5 @@
 ---
-# harness: claude-skills 3.0.33 (core 4.1.32)
+# harness: claude-skills 3.0.34 (core 4.1.33)
 # >>> harness.frontmatter >>>
 name: factory-builder
 description: "Strictly implements an approved specification — architecture, code and tests in a single context — then runs build and tests before handing back."
