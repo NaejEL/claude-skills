@@ -504,7 +504,11 @@ def command_walls(root: Path) -> List[str]:
         stamp = json.loads((Path(root) / ".claude" / "harness.json").read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         stamp = {}
-    params = stamp.get("params") if isinstance(stamp, dict) and isinstance(stamp.get("params"), dict) else {}
+    # The stamp keeps the params per skill (upgrade.py): skills["software-factory"]["params"].
+    params: Any = stamp
+    for key in ("skills", "software-factory", "params"):
+        params = params.get(key) if isinstance(params, dict) else None
+    params = params if isinstance(params, dict) else {}
     missing = [k for k in ("build_command", "test_command") if not str(params.get(k) or "").strip()]
     if not missing:
         return []

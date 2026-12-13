@@ -10,12 +10,12 @@
   ],
   "skills": {
     "software-factory": {
-      "repo_commit": "459e0c0d6e9e9bd465d7bcf52f62095535ff8933",
-      "repo_describe": "3.0.32",
+      "repo_commit": "69742097cc8bbccc52bab15146179560f10360b8",
+      "repo_describe": "3.0.33",
       "repo_dirty": true,
-      "core_version": "4.1.31",
+      "core_version": "4.1.32",
       "installed_at": "2026-11-01T17:33:07+01:00",
-      "updated_at": "2026-12-13T20:02:04+01:00",
+      "updated_at": "2026-12-13T20:16:06+01:00",
       "options": {
         "stacks": [],
         "interpreter": "py -3",
@@ -180,6 +180,16 @@
         {
           "path": ".harness/runs/ship-pr-20261213-173229.registry.jsonl",
           "sha256": "c2f8c7f2d0ca8ade830c07565c5f0bf57f205a96a640002ed7e76b36da3e29ba"
+        }
+      ]
+    },
+    {
+      "id": "run-registries",
+      "at": "2026-12-13T20:16:06+01:00",
+      "sources": [
+        {
+          "path": ".harness/runs/ship-pr-20261213-201329.registry.jsonl",
+          "sha256": "629e375ca6a905bf296e3635035b4c17c41eaf17cccd1c4fb476ce1e071b753e"
         }
       ]
     }

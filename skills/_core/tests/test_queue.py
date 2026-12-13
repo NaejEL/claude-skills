@@ -290,7 +290,8 @@ class RunTest(helpers.TempDirCase):
         wall = [w for w in d["warnings"] if w.startswith("no build_command nor test_command recorded")]
         self.assertEqual(len(wall), 1, d["warnings"])
         self.assertTrue(wall[0].endswith(": tools/ci/*"), wall[0])
-        stamp.write_text(json.dumps({"params": {"build_command": "tools/ci/build.sh", "test_command": "tools/ci/test.sh"},
+        stamp.write_text(json.dumps({"skills": {"software-factory": {"params": {"build_command": "tools/ci/build.sh",
+                                                                                "test_command": "tools/ci/test.sh"}}},
                                      "chain": {"allowed_tools": ["Read", "Bash(tools/ci/*)"]}}), encoding="utf-8")
         d = out(self, helpers.harness(check, work, env=self.env()))
         self.assertFalse([w for w in d["warnings"] if "recorded in .claude/harness.json" in w], d["warnings"])
