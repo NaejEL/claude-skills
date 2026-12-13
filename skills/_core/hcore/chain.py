@@ -244,12 +244,21 @@ def card_path(root: Path, chain_id: str) -> Path:
 
 
 def new_id(root: Path, now: Optional[datetime] = None) -> str:
+    """A chain id, its card reserved at once (O_EXCL): parallel children spawned in the same second never share
+    a card (issue #50)."""
     stamp = (now or datetime.now()).strftime("%Y%m%d-%H%M%S")
+    (Path(root) / runs.RUNS_DIR).mkdir(parents=True, exist_ok=True)
     n, chain_id = 0, stamp
-    while card_path(root, chain_id).exists():
-        n += 1
-        chain_id = "%s-%d" % (stamp, n)
-    return chain_id
+    while True:
+        try:
+            fd = os.open(str(card_path(root, chain_id)), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            n += 1
+            chain_id = "%s-%d" % (stamp, n)
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"id": chain_id, "status": "starting"}))
+        return chain_id
 
 
 def read_card(root: Path, chain_id: str) -> Dict[str, Any]:
@@ -588,11 +597,19 @@ def deliver(run_cmd, root: Path, state: Dict[str, Any], target: str, trailers: S
     if trailers:
         message += "\n\n" + "\n".join(trailers)
     res = run_cmd(["git", "commit", "-m", message])
-    if not res.ok:
+    if not res.ok and not already_delivered(run_cmd, message):
         raise ChainStop("child", "git commit failed: %s" % (res.err or res.out).strip())
     commit = run_cmd(["git", "rev-parse", "HEAD"]).out.strip()
     return {"delivered": True, "branch": branch, "commit": commit, "target": target, "message": message,
             "roadmap": ticked}
+
+
+def already_delivered(run_cmd, message: str) -> bool:
+    """Issue #50: a second `deliver` of the same cycle finds nothing to commit because its delivery commit is
+    already HEAD: that is a success, not a failed cycle."""
+    clean = not run_cmd(["git", "status", "--porcelain"]).out.strip()
+    subject = run_cmd(["git", "log", "-1", "--format=%s"]).out.strip()
+    return clean and subject == message.splitlines()[0]
 
 
 ROADMAP_FILES = ("ROADMAP.md", "docs/ROADMAP.md")

@@ -122,7 +122,11 @@ def merge_target(run: Run, target: str) -> Dict[str, Any]:
     for name in conflicted:
         run(["git", "checkout", "--theirs", "--", name])
         run(["git", "add", "--", name])
-    _must(run(["git", "-c", "core.editor=true", "commit", "--no-edit"]), "git commit (merge)")
+    done = run(["git", "-c", "core.editor=true", "commit", "--no-edit"])
+    if not done.ok:          # a failing hook, for example: the branch is left as it was, never mid-merge
+        run(["git", "merge", "--abort"])
+        return {"result": "conflict", "files": conflicted,
+                "error": "merge commit failed: %s" % (done.err or done.out).strip()[:300]}
     return {"result": "resolved", "files": conflicted, "knowledge": chain.commit_knowledge(run)}
 
 
