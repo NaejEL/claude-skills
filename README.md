@@ -126,7 +126,7 @@ For a run of hours or days without you: Only specs in `Status: APPROVED` run, so
 
 ### `factory-batch`
 
-Builds several specs **in parallel** (`--parallel N`, default 2, cap 4), each in a git worktree created and tracked by the harness, then delivers them **one at a time**: rebase of the local branch onto the target, `ship-pr`, merge, collection of the worktree's logs, removal. A non-trivial conflict stops the batch (type `conflict`) and keeps the worktree. Cannot be invoked by another skill.
+Builds several specs **in parallel** (`--parallel N`, default 2, cap 4), each in a git worktree created and tracked by the harness, then delivers them **one at a time**: merge of the target into the local branch (never a rebase, so a resolution survives every resume), `ship-pr`, merge, collection of the worktree's logs, removal. A non-trivial conflict stops the batch (type `conflict`) and keeps the worktree: merge the target into its branch there, resolve, commit, then `--resume`. Cannot be invoked by another skill.
 
 ```text
 /factory-batch specs/SPEC-leg-*.md --parallel 3 --autonomy auto
