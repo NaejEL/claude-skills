@@ -10,12 +10,12 @@
   ],
   "skills": {
     "software-factory": {
-      "repo_commit": "4e6f6af1c718179156c3dc14497e0b8fdbd25565",
-      "repo_describe": "3.0.31",
+      "repo_commit": "459e0c0d6e9e9bd465d7bcf52f62095535ff8933",
+      "repo_describe": "3.0.32",
       "repo_dirty": true,
-      "core_version": "4.1.30",
+      "core_version": "4.1.31",
       "installed_at": "2026-11-01T17:33:07+01:00",
-      "updated_at": "2026-12-13T17:37:28+01:00",
+      "updated_at": "2026-12-13T20:02:04+01:00",
       "options": {
         "stacks": [],
         "interpreter": "py -3",
@@ -31,7 +31,7 @@
           "kind": "generated",
           "blocks": {
             "harness.frontmatter": "65f46aec65e2eae135b8c4c97b45fc36928edf34478d88f70578321b910a28cf",
-            "harness.body": "9fc4719189583ba682ae44ee90df58add5e77f6f6ba4bd1937399bc7abc8947a"
+            "harness.body": "1cb218983f9b99e87c5d32752f2ecbbefc28409233db08a9ce6b09ddd81c337f"
           }
         },
         ".claude/agents/factory-planner.md": {
@@ -45,7 +45,7 @@
           "kind": "generated",
           "blocks": {
             "harness.frontmatter": "82498db1f90a57deffbeb087c3fc19e655536d30694914b7482f1d66bbdfd2c5",
-            "harness.body": "124e0fb2c090b67588f1b72d6a79b41366fa54c5e79a9f80af98b8cf5eee14c9"
+            "harness.body": "f672937210eb314d34784d48505c016665e77ecc73754534ef045b8cb2632d0e"
           }
         },
         ".claude/harness/MANIFEST.json": {
@@ -58,7 +58,7 @@
           "kind": "generated",
           "blocks": {
             "harness.frontmatter": "cd4e9561b47ff6e20a603c8981c7bf9c8c8a3859b82fe21ef3eb7a063f107100",
-            "harness.profile.software": "66d035e67d08d0d66fb17dca34729b3b2d6cd2b7896e8e081ff3c44fe62ecbd8"
+            "harness.profile.software": "4a80f8995f6f75877ff064c9cc4f0a0623daf283e7f3c56430f0a9f83c903a24"
           }
         },
         ".gitignore": {

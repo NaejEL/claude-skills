@@ -20,7 +20,7 @@ Bounds, counters, registry, journal and `gh`/`git` sequences of this skill are P
 sh -c 't=; command -v timeout >/dev/null && t="timeout 5"; for c in python python3 "py -3"; do $t $c -c "import sys; print(sys.version_info >= (3, 9))" 2>/dev/null | grep -q True && { echo "$c"; break; }; done'
 ```
 
-Below, `H` = `<PY> "${CLAUDE_SKILL_DIR}/../_core/harness.py"`, `K` = `H ship-pr` and `<run>` = the journal path returned by `start`.
+Below, `H` = `<PY> "${CLAUDE_SKILL_DIR}/../_core/harness.py"`, `K` = `H ship-pr` and `<run>` = the journal path returned by `start`. These are shorthands of this text only: write each command in full in every Bash call, one command per call, never through a shell variable (`H=…`) or an `&&` chain (an unattended child allows each command by its prefix, issue #61).
 
 **`--core "<command>"`** (given by the harness to a chained or delivering child, issue #44): `H` = that command word for word (the project's own copy, e.g. `python .claude/harness/harness.py`, the one a headless child is allowed to run); skip the interpreter detection above and never call the plugin's path. Remove `--core` and its value from the arguments before anything else.
 
