@@ -1,12 +1,12 @@
 [
   {
-    "id": "c52fb6d7301e92868bc2530bc424d6a414b7f381047d6c4dd19aec3d41ec382c",
+    "id": "e6673879999158bf5373c0be9b63abdfe839f3513dd0d3dbaca7d4466c375fc2",
     "commit": null,
-    "core_version": "4.1.26",
+    "core_version": "4.1.27",
     "files": {
       "STAMP.md": "5f8cf7bbbb0ad66444cef1743d8b145bcb7f77941034309811852aafdd6fe7be",
       "harness.py": "d46154e27efb75efac43307c0ac20e0766fa791fe913672eb95ec53794a117cb",
-      "hcore/__init__.py": "a917517f62e3b1028537da106543b7d4f29f08e32091b924ea42717fef85b0ff",
+      "hcore/__init__.py": "c3849431dab779199851309dabd091b6d363bd3f99f57afc6ee8c7cab2b123a9",
       "hcore/aliases.py": "8fdfa3b2dec6d306f93b80e0fe771db45643a8fb7d3227c59cabd8c4b28de10c",
       "hcore/audit.py": "c0342384fcb170899986b19616cc85ad7a573e20e54cc4c982d7d4dc43413ec7",
       "hcore/automerge.py": "26ba7c49997b6b5ee5b6a35c407318acc3b67e9fc4c2fb72ee351647b764ba8f",
@@ -191,7 +191,7 @@
       "tests/test_upgrade_gates.py": "998a52d288a23ed747ca228a349834d6cfc9c5c8143140a812b7c717490f5f40",
       "tests/test_upgrade_phase2_real.py": "ff454b80679ff22b95e0d5df2017a01dc18d96c0d17cafd3302d93ca025cd458",
       "tests/test_verdicts.py": "8f93d218deb6085d9ad9d388950c9dbb4120f294d56c6a8fce90e7c596658d7c",
-      "tests/test_version.py": "4bda16235675e620ac999daf08fcf844842242f2315a5965c6481711fc7927b4",
+      "tests/test_version.py": "f759ef51f2f25fe4beb045c02130dd4c7666c31885d4f2a42f6ca5ade23feeb4",
       "tests/test_worktrees.py": "56b124bd0600754a6869c385d373b80ec0d765cd46775e4976e90d54b8cab1c2",
       "tests/upgrade_fixtures.py": "128fd357fac9fe3bd061dc0ff3cfd6bf8ccc77c27333f3a563dd2570760f64ff"
     }
