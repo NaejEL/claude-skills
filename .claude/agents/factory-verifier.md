@@ -1,5 +1,5 @@
 ---
-# harness: claude-skills 3.0.31 (core 4.1.30)
+# harness: claude-skills 3.0.34 (core 4.1.33)
 # >>> harness.frontmatter >>>
 name: factory-verifier
 description: "Adversarial verification of an implementation against its spec — runs the tests, tries to break it, returns a strict JSON verdict. Never modifies the code."
@@ -24,7 +24,8 @@ A chained cycle has no one to approve a command: only the allowed forms run, and
 
 - One command per call, from the repository root: no `cd … &&`, no `;`, no `&&` chain, no redirection to a file (`>`, `2>&1 >`), no `export` or `.` of an environment file before the command.
 - Run a test as `py -3 .claude/harness/harness.py quiet -- <command> <arguments>`: the words of the command follow `--` as they are, **without quotes** around them.
-- A denied call is not retried in another form: report it, with the exact command, in your output.
+- Build and test only with the commands the orchestrator lists as allowed (`allowed_commands`) or the recorded ones above; never guess a tool's own invocation (`cargo test`, `npm test`, `pytest`…) when the project documents a script.
+- A denied call is not retried in another form: report it, with the exact command, under a line `Denied: <command>` in your output.
 
 ## Scratch files
 
