@@ -1,15 +1,15 @@
 {
-  "core_version": "4.1.22",
+  "core_version": "4.1.23",
   "repo": {
-    "commit": "800f07871b27113f169cf644e269b39e49f962a5",
-    "describe": "3.0.23",
+    "commit": "f755912571c56907445792137aa84f6afb31787c",
+    "describe": "3.0.24",
     "dirty": true
   },
-  "entry": "4995ebc4e6d1b744f29f4538d3c370330fa43e7adbd2604ac7a17b97d390380b",
+  "entry": "b5bc1f82a4acc11183b692afc0216c0454566a00f4f25f551bac9896cae7f87b",
   "files": {
     "STAMP.md": "5f8cf7bbbb0ad66444cef1743d8b145bcb7f77941034309811852aafdd6fe7be",
-    "harness.py": "67498c7f2a07e8c7b54490d82b9805821dbeda4b308bcd320f59a571d1f3655d",
-    "hcore/__init__.py": "ed92b77ca29f9ab829ae738e66328c2423c2a30b58c7e93d6c9e2d83b0573764",
+    "harness.py": "d46154e27efb75efac43307c0ac20e0766fa791fe913672eb95ec53794a117cb",
+    "hcore/__init__.py": "c29ddc46cb01c3cfb7f106859a49c832c36e9653a47804ba88f9256b99c7b920",
     "hcore/aliases.py": "8fdfa3b2dec6d306f93b80e0fe771db45643a8fb7d3227c59cabd8c4b28de10c",
     "hcore/audit.py": "c0342384fcb170899986b19616cc85ad7a573e20e54cc4c982d7d4dc43413ec7",
     "hcore/automerge.py": "26ba7c49997b6b5ee5b6a35c407318acc3b67e9fc4c2fb72ee351647b764ba8f",
@@ -65,7 +65,7 @@
     "hcore/verdicts.py": "cb5e559959df95a2612ce7b6247796430d512f23dc5afd1e181c447a0029af91",
     "hcore/version.py": "0d0b0661ca6cf13c14ff77b812d933d6d4165c4ec159cf9abdb5bfd384a304f0",
     "hcore/worktrees.py": "f7098e60d7944d19b89aa130c71ecab7574da8c5e3f43d49744b82ba0b1acc78",
-    "history.json": "e378391ff1ddce069ee1e9821916ce79ed4e9fc9828fabcfbfd25836dd58a7fe",
+    "history.json": "93964b8c96dd5b9e3f5966a66f943cc7b8a339b129c912bb99356048496193d2",
     "hooks/hook.py": "d8ae6875ac34d801fc5aab7056eda0780e3b6a2de4fc3f92901353cb9cc9f2e0",
     "profiles/SCHEMA.md": "6149a7e6a97f51ff5b647c2755c2a1772782237818113b6056e18fb3fc5b1d48",
     "profiles/research/install.md": "4ad6b5aa964d2df1b8c1aad541780cf3b2ac6aa840a8df2739f60052c412446c",
@@ -177,10 +177,10 @@
     "tests/test_registry.py": "ea23c2ed36fe36d5bc995a359ce6be386de67afb67a83499c3822c12766dab71",
     "tests/test_relaunch.py": "0d9b11aeb0bc800314b8e6a3866b584ba14f355cadc4a81187474f5369da40a4",
     "tests/test_render.py": "b57bc02bda0cf13fd42e04bac2895908185c084773458c502cf3ec0f29060ead",
-    "tests/test_replay.py": "ef690f68885f3f5ae35b0cd16f49cb363e30f10feb40f46a0fbd5a02cd758954",
+    "tests/test_replay.py": "a90bba98cdd3f7aafeaed373a15cf160ad8e33b97372a4668d4ae4053de1cb3e",
     "tests/test_repo_factory.py": "9a112b0f3dfb78a1d1bacc8b1d63fbb5afebda53a2cfcd99d3b1fc0d5f04df55",
     "tests/test_rules.py": "be0a129e7f2282a12a07dc334a6eb5a56141b10e0187bb85b5a05d5a3c7febf3",
-    "tests/test_runs_lock.py": "5dba85a96e02b08cb417a01f3cbf7d1a428ecc1251d674ed7f9b2a44936722fb",
+    "tests/test_runs_lock.py": "dfdbac4fb4b6f711f0fdb316eaeae814ad2003e3e76830bb51e4cb2720c7ee5e",
     "tests/test_scan.py": "254b31ce8f9b13e05fe32f4d7d183a9f5b9cd2bc4c7cb31a15f0275b9bbaeb3c",
     "tests/test_scout.py": "8e6d773b5e2e085810bc111530db03a8342775ed0d5ed1e8421fec00c1f1ba9d",
     "tests/test_shippr.py": "f9ef10f4ffdd772fd2835aaa31f1fd44dc31a264c82a1f15b389e96e86c61329",
@@ -195,7 +195,7 @@
     "tests/test_upgrade_gates.py": "998a52d288a23ed747ca228a349834d6cfc9c5c8143140a812b7c717490f5f40",
     "tests/test_upgrade_phase2_real.py": "ff454b80679ff22b95e0d5df2017a01dc18d96c0d17cafd3302d93ca025cd458",
     "tests/test_verdicts.py": "8f93d218deb6085d9ad9d388950c9dbb4120f294d56c6a8fce90e7c596658d7c",
-    "tests/test_version.py": "8b44768b56f0d7edcf487714a1c360df2815387297e81c70ca7c77db32afbdb6",
+    "tests/test_version.py": "b56befd26d5e787b0487d929827fc4b3f861ba7866b29d82c07670668297de2a",
     "tests/test_worktrees.py": "56b124bd0600754a6869c385d373b80ec0d765cd46775e4976e90d54b8cab1c2",
     "tests/upgrade_fixtures.py": "128fd357fac9fe3bd061dc0ff3cfd6bf8ccc77c27333f3a563dd2570760f64ff"
   }
