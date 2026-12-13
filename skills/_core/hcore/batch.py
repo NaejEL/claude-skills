@@ -33,7 +33,6 @@ DEFAULT_PARALLEL = 2
 MAX_PARALLEL = 4
 POLL_S = 0.1
 FETCH_EVERY_S = 30.0
-TRIVIAL = chain.REGENERABLE
 
 
 class BatchUsage(ValueError):

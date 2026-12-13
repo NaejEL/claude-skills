@@ -1,6 +1,6 @@
 [
   {
-    "id": "8389180c7b3ec18b6bb4e4bff7bcf2798fb301a790aa01fce9866f79760fc5dc",
+    "id": "c52fb6d7301e92868bc2530bc424d6a414b7f381047d6c4dd19aec3d41ec382c",
     "commit": null,
     "core_version": "4.1.26",
     "files": {
@@ -11,7 +11,7 @@
       "hcore/audit.py": "c0342384fcb170899986b19616cc85ad7a573e20e54cc4c982d7d4dc43413ec7",
       "hcore/automerge.py": "26ba7c49997b6b5ee5b6a35c407318acc3b67e9fc4c2fb72ee351647b764ba8f",
       "hcore/autoupgrade.py": "6a0af991a66fe3609ba73d14e8e6e4038fc2316b650bf6757c9a4a34b9024cb4",
-      "hcore/batch.py": "b3479357ea6c9b17d741893ccb7050a1d4774d744ad677a6b0e0947d9d3e0831",
+      "hcore/batch.py": "52f0c73fa8a3776282dd2e9d24caf29fccc9ccd4e1bc8286cdf92a8f6e2713be",
       "hcore/blocks.py": "7d3fd404a6199b2f51e0afa102e1cc900f68bf9a71e93d046423ab2b60469c37",
       "hcore/bs.py": "170f8ec081908ba1aea8027e1550f847c2551845a3cdcfae6aa3e07f61b34f4b",
       "hcore/budgets.py": "c421eb7c3733ed0e1f799a4cf50c2750763c3c4613e92f3f3609bff86b928339",
