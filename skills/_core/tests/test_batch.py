@@ -338,6 +338,14 @@ class RunTest(helpers.TempDirCase):
                                          "verdict": {"resolved": True}})
         self.assert_refused(work, res, "outside the conflict: other.txt")
 
+    def test_rs04_a_resolver_that_cannot_start_aborts_the_merge(self):
+        """RS-04 (PR #60 review): an error before the child (an invalid batch.resolver model) is a refusal, the merge
+        aborted, never a worktree left mid-merge."""
+        work, res = self.conflict_batch({"verdict": {"resolved": True}},
+                                        files={".claude/models.json": '{"batch.resolver": "bogus"}'})
+        self.assert_refused(work, res, "the conflict resolver failed")
+        self.assertEqual(self.resolver_calls(), [])
+
     def test_rs01_the_resolver_can_be_turned_off(self):
         """RS-01: chain.resolve_conflicts false -> no resolver child, the merge aborted at once."""
         work, res = self.conflict_batch({"verdict": {"resolved": True}},

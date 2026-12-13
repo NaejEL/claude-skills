@@ -277,20 +277,23 @@ class Batch:
     def resolve(self, spec: str, wt: str, files: List[str]) -> Optional[str]:
         """RS-03, RS-04: a headless resolver child on the merge left in progress; None once the merge is committed,
         else the reason of the refusal, the merge then aborted."""
-        resolver.clear_verdict(wt)
-        before = resolver.snapshot(self.run, wt, files)
+        before: Optional[Dict[str, Any]] = None
         try:
+            # the merge is in progress: any error here must still reach the abort below, never leave it half done
+            resolver.clear_verdict(wt)
+            before = resolver.snapshot(self.run, wt, files)
             card = chain.spawn(self.root, resolver.SKILL, resolver.prompt(self.target, spec, files),
                                runs.display(self.journal_path), self.policy, cwd=Path(wt),
                                model=resolver.model(self.root))
-        except chain.ChainStop as exc:
-            refused = str(exc)
-        else:
             result = queue_mod.wait_child(self.root, card["id"])
             problem = chain.failure(result)
             self.log({"event": "chain", "id": card["id"], "skill": resolver.SKILL, "args": spec,
                       "parent_run": runs.display(self.journal_path), "result": "failed" if problem else "done"})
             refused = problem or resolver.check(self.run, wt, files, before)
+        except chain.ChainStop as exc:
+            refused = str(exc)
+        except Exception as exc:  # an invalid models.json, an OSError: a refusal, never a merge left in progress
+            refused = "the conflict resolver failed: %s: %s" % (type(exc).__name__, exc)
         verdict = resolver.read_verdict(wt) or {}
         resolver.clear_verdict(wt)
         if not refused:
@@ -298,7 +301,8 @@ class Batch:
         removed: List[str] = []
         if refused:
             self.run(["git", "-C", wt, "merge", "--abort"])
-            removed = resolver.discard(self.run, wt, before)
+            if before is not None:              # without a snapshot, nothing tells the attempt's files apart
+                removed = resolver.discard(self.run, wt, before)
         self.log({"event": "resolve", "spec": spec, "files": files, "result": "refused" if refused else "resolved",
                   "reason": refused, "removed": removed, "summary": str(verdict.get("summary") or "")[:500],
                   "checks": str(verdict.get("checks") or "")[:500]})
