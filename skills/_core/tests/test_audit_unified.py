@@ -31,11 +31,11 @@ class SelectionTest(helpers.TempDirCase):
         self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_ad01_ca26_the_audit_skill_is_invocable_by_the_aliases(self):
-        """AD-01, CA-26: name audit, context fork, user-invocable, and no disable-model-invocation (the
-        aliases invoke it through the Skill tool); software-factory neither."""
+        """AD-01, CA-26: name audit, user-invocable, and no disable-model-invocation (the aliases invoke it
+        through the Skill tool); software-factory neither. No skill is forked: some models cannot hand a
+        forked report back and try again without end."""
         fm = frontmatter(SKILLS / "audit" / "SKILL.md")
         self.assertEqual(fm[0], "name: audit")
-        self.assertIn("context: fork", fm)
         self.assertTrue(next(l for l in fm if l.startswith("description:")).split(":", 1)[1].strip())
         for name in ("audit", "software-factory"):
             self.assertFalse([l for l in frontmatter(SKILLS / name / "SKILL.md")
@@ -43,7 +43,8 @@ class SelectionTest(helpers.TempDirCase):
         for name in ("legacy-audit", "vibecode-audit", "ai-lab-audit", "ai-lab"):
             fm = frontmatter(SKILLS / name / "SKILL.md")
             self.assertEqual(fm[0], "name: %s" % name)
-            self.assertNotIn("context: fork", fm)
+        for skill in sorted(SKILLS.glob("*/SKILL.md")):
+            self.assertNotIn("context: fork", frontmatter(skill), skill.parent.name)
 
     def test_ad02_ad03_ca18_lens_selection(self):
         """AD-02, AD-03, CA-18: stamp {software} -> 9 lenses; --profile wins over the stamp; the axis

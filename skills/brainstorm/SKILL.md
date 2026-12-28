@@ -1,7 +1,6 @@
 ---
 name: brainstorm
 description: Brainstorming and ideation as a challenging, convergent co-reflection on a free-form subject — five parallel lenses in a fresh context (implicit assumptions, radical alternatives, counter-examples, cost and feasibility, second-order effects) that contest the submitted idea and produce angles absent from the statement, a human gate at every round, a hard cap of 3 rounds then forced convergence to a synthesis of at most 5 leads. Use when the user wants to be challenged on an idea and bring out what they have not thought of, with an explicit end rather than an endless flow of ideas.
-context: fork
 user-invocable: true
 argument-hint: "[subject or idea to challenge] [--rounds N]"
 ---
