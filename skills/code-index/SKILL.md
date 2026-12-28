@@ -1,7 +1,6 @@
 ---
 name: code-index
 description: Installs in the current project a local knowledge server backed by ripgrep — a code index (symbols, graph, notes, sqlite cache) versioned under .knowledge/ so it travels from user to user through git — exposed to agents by a stdio MCP server and by an equivalent CLI. Detects an already installed software factory (/factory-run) or AI lab (/lab-run) and wires their agents to it without rewriting them. Use when the user wants to add indexed search and the shared knowledge base to a repository, new or already equipped.
-context: fork
 user-invocable: true
 argument-hint: "[--reindex] [--no-wire] [--upgrade] [--autonomy gate|auto]"
 ---

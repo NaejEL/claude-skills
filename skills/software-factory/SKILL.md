@@ -1,7 +1,6 @@
 ---
 name: software-factory
 description: Installs the multi-agent factory of the current project, single entry point — detects the applicable profiles (software, AI research, …) through a scout, generates the sub-agents, the /factory-run orchestration skill, the CI scripts, the token-economy rules and the VS Code tasks. Use when the user asks to initialize or install their software factory or research lab in a project, or to search for new profiles (--rescan).
-context: fork
 user-invocable: true
 argument-hint: "[--profile p[;p] | --rescan | --upgrade [--convert]] [--autonomy gate|auto] [optional description of the first need]"
 ---

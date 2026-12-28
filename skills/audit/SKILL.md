@@ -1,7 +1,6 @@
 ---
 name: audit
 description: Unified read-only audit of a project — mapping, one auditor per lens (accumulation debt of a legacy repo, generation debt of an AI-generated project, review of an AI research project), adversarial validation, interactive prioritization, then a single AUDIT.md and specs. Use when the user wants to audit a project, know where to start attacking it, or get an upgrade roadmap.
-context: fork
 user-invocable: true
 argument-hint: "[REPO] [--profile p[;p]] [--lenses \"l;…\"] [--max-specs N] [--max-findings N] [--max-questions N] [--models \"r=m;…\"] [--autonomy gate|auto]"
 ---
