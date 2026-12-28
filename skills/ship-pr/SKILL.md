@@ -1,7 +1,6 @@
 ---
 name: ship-pr
 description: Drives the full lifecycle of a GitHub pull request from the current branch — creating or resuming the PR, review rounds by 3 parallel reviewer agents with adversarial validation of the findings, inline comments, committed fixes and resolved threads, then merge (merge commit) after user validation under the `gate` policy, or under five verified conditions under the `auto` policy. Use when the user wants their current branch reviewed, fixed and merged into a target branch.
-context: fork
 user-invocable: true
 argument-hint: "<target-branch> [--rounds N] [--themes \"t1;t2;t3\"] [--models \"role=model;...\"] [--spec <path>] [--autonomy gate|auto]"
 ---
